@@ -108,8 +108,8 @@ speed — a CUDA build of PyTorch (`pip` pulls the CPU build by default). See
 - Windows (developed/tested on Windows 11), Linux, or macOS. Text2Audio automatically
   selects NVIDIA CUDA, Apple MPS, or CPU. Set `T2A_DEVICE` to `cuda`, `mps`, or
   `cpu` to override detection.
-- **For the studio voice and cloning:** an NVIDIA graphics card with about 5 GB of
-  free memory (Chatterbox peaked at 4.5 GB in our tests), plus about 3.5 GB of disk
+- **For the studio voice and cloning:** an NVIDIA graphics card with 6 GB of memory
+  or more (Chatterbox peaked at 4.5 GB in our tests), plus about 3.5 GB of disk
   for the model. See the release notes for
   the speed we measured; Chatterbox is far slower than Kokoro, and on a CPU it is
   too slow for whole books.

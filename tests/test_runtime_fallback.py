@@ -27,7 +27,7 @@ class Synth:
 @pytest.fixture(autouse=True)
 def _gpu(monkeypatch, tmp_path):
     Synth.fail_init = Synth.fail_chunk = False
-    monkeypatch.setattr(df, '_cuda_free_gb', lambda torch_module=None: 12.0)
+    monkeypatch.setattr(df, '_cuda_memory_gb', lambda torch_module=None: (12.0, 24.0))
     path = tmp_path / 'settings.json'
     path.write_text(json.dumps({'gpu_usable': True}), encoding='utf-8')
     monkeypatch.setenv('T2A_SETTINGS_PATH', str(path))

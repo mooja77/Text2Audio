@@ -2,9 +2,9 @@
 
 Order: an explicit T2A_DEVICE wins. Otherwise the settings file written by
 backend.hardware (gpu_usable) decides. A CUDA choice is re-checked against torch
-(free memory, the 5 GB policy from backend.hardware) every time it is asked for, so a
-card that filled up since install falls back to the processor. The studio voice and
-cloning need CUDA; Kokoro runs anywhere. T2A_DOWNLOAD_CHATTERBOX only decides what is
+(total memory, the policy from backend.hardware) every time it is asked for. Low free
+memory only adds a warning: if loading then runs out, the OOM messages below say so.
+The studio voice and cloning need CUDA; Kokoro runs anywhere. T2A_DOWNLOAD_CHATTERBOX only decides what is
 downloaded and never turns the studio voice on.
 
 torch is imported lazily, only when a CUDA check is needed.
@@ -18,9 +18,8 @@ from backend import hardware
 from pipeline.engines import DEFAULT_STUDIO_VOICE
 from pipeline.synth import FatalSynthError
 
-MIN_FREE_GB = hardware.MIN_VRAM_GB
-NEED = ('The studio voice and voice cloning need an NVIDIA graphics card with at least '
-        '%g GB of free memory. ' % MIN_FREE_GB)
+NEED = ('The studio voice and voice cloning need an NVIDIA graphics card with 6 GB of '
+        'memory or more. ')
 FORCED_CPU = ('T2A_DEVICE is set to cpu, so the studio voice and voice cloning are switched off '
               'and the fast voices run on your processor. Remove T2A_DEVICE to let Text2Audio '
               'use a graphics card.')
@@ -94,15 +93,16 @@ def _cpu(reason):
     return DeviceDecision('cpu', False, reason)
 
 
-def _cuda_free_gb(torch_module=None):
+def _cuda_memory_gb(torch_module=None):
+    """(free, total) in GB for the first CUDA card, or None."""
     try:
         torch = torch_module
         if torch is None:
             import torch  # noqa: PLC0415
         if not torch.cuda.is_available():
             return None
-        free, _total = torch.cuda.mem_get_info(0)
-        return free / 1024**3
+        free, total = torch.cuda.mem_get_info(0)
+        return free / 1024**3, total / 1024**3
     except Exception:
         return None
 
@@ -124,15 +124,17 @@ def resolve_device(env=None, settings_path=None, torch_module=None, engine_insta
         if not hardware.gpu_usable_from_settings(path):
             note = hardware.read_settings(path).get('gpu_message') or NO_GPU
             return _cpu(NEED + str(note))
-    free = _cuda_free_gb(torch_module)
-    if free is None:
+    memory = _cuda_memory_gb(torch_module)
+    if memory is None:
         return _cpu(NEED + NO_CUDA)
-    if free < MIN_FREE_GB:
-        return _cpu(NEED + 'Only %.1f GB is free right now, so the fast voices run on your '
-                    'processor.' % (math.floor(free * 10 + 1e-3) / 10))
+    free, total = memory
+    if total < hardware.MIN_TOTAL_VRAM_GB:
+        return _cpu(NEED + 'This card has %.1f GB, so the fast voices run on your '
+                    'processor.' % (math.floor(total * 10 + 1e-3) / 10))
     if not engine_installed:
         return DeviceDecision('cuda', False, NOT_INSTALLED)
-    return DeviceDecision('cuda', True, '')
+    warning = hardware.LOW_FREE_WARNING if free < hardware.LOW_FREE_VRAM_GB else ''
+    return DeviceDecision('cuda', True, warning)
 
 
 def worker_device(env=None, torch_module=None):

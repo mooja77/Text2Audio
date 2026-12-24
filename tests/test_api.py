@@ -193,6 +193,22 @@ def test_render_upload_rejects_non_image_cover(client):
     assert r.status_code == 400
 
 
+def test_render_upload_takes_a_book_over_1mb_as_a_file(client, monkeypatch):
+    import server
+    seen = {}
+
+    def fake_launch(req, cover_data=None):
+        seen["chars"] = len(req.bookText)
+        return {"jobId": "0" * 10}
+
+    monkeypatch.setattr(server, "_launch_render", fake_launch)
+    book = "## A\n" + "word " * 300_000
+    r = client.post("/api/render-upload", files={
+        "bookFile": ("book.txt", book.encode("utf-8"), "text/plain"),
+        "cover": ("cover.png", b"\x89PNG\r\n\x1a\nrest", "image/png")})
+    assert r.status_code == 200 and seen["chars"] == len(book)
+
+
 def test_cross_site_mutation_rejected(client):
     r = client.post("/api/render", json={"bookText": "## A\nhello"},
                     headers={"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"})

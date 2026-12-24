@@ -309,9 +309,17 @@ def start_render(req: RenderRequest):
 
 
 @app.post("/api/render-upload")
-async def start_render_upload(bookText: str = Form(...), voice: str = Form("af_heart"),
+async def start_render_upload(bookText: str = Form(""), voice: str = Form("af_heart"),
                               speed: float = Form(1.0), title: str = Form(""),
-                              author: str = Form(""), cover: UploadFile | None = File(None)):
+                              author: str = Form(""), cover: UploadFile | None = File(None),
+                              bookFile: UploadFile | None = File(None)):
+    # A plain form field is capped at 1 MB by the form parser, so the page sends the
+    # book as a file.
+    if bookFile:
+        try:
+            bookText = (await _read_upload(bookFile, MAX_BOOK_CHARS * 4)).decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=400, detail="book text must be UTF-8") from exc
     try:
         req = RenderRequest(bookText=bookText, voice=voice, speed=speed, title=title, author=author)
     except Exception as exc:

@@ -13,7 +13,7 @@ from backend import device_fallback as df
 
 def fake_torch(free_gb=None, total_gb=24):
     cuda = SimpleNamespace(is_available=lambda: free_gb is not None,
-                           mem_get_info=lambda i: (int((free_gb or 0) * 1024**3), total_gb * 1024**3))
+                           mem_get_info=lambda i: (int((free_gb or 0) * 1024**3), int(total_gb * 1024**3)))
     return SimpleNamespace(cuda=cuda)
 
 
@@ -52,13 +52,19 @@ def test_usable_gpu_enables_studio(tmp_path):
 def test_forced_cuda_falls_back_when_unusable_or_low_memory(tmp_path):
     env = {'T2A_DEVICE': 'cuda'}
     assert df.resolve_device(env, torch_module=fake_torch(None)).device == 'cpu'
-    low = df.resolve_device(env, torch_module=fake_torch(4.9))
-    assert low.device == 'cpu' and not low.studio and '4.9' in low.reason
-    assert df.resolve_device(env, torch_module=fake_torch(5.0)).studio is True
+    small = df.resolve_device(env, torch_module=fake_torch(3.9, total_gb=4))
+    assert small.device == 'cpu' and not small.studio and '4.0' in small.reason
 
 
-def test_settings_say_usable_but_memory_is_gone_at_load(tmp_path):
-    d = df.resolve_device({}, settings(tmp_path, True), torch_module=fake_torch(2))
+def test_six_gb_card_with_low_free_memory_keeps_studio_with_a_warning():
+    env = {'T2A_DEVICE': 'cuda'}
+    low = df.resolve_device(env, torch_module=fake_torch(4.9, total_gb=6))
+    assert low.studio and '4.5 GB' in low.reason
+    assert df.resolve_device(env, torch_module=fake_torch(5.5, total_gb=6)).reason == ''
+
+
+def test_settings_say_usable_but_the_card_is_too_small_now(tmp_path):
+    d = df.resolve_device({}, settings(tmp_path, True), torch_module=fake_torch(2, total_gb=4))
     assert d.device == 'cpu' and not d.studio
 
 

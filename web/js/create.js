@@ -239,7 +239,11 @@ const Create = {
       let res;
       if (cover) {
         const form = new FormData();
-        Object.entries(body).forEach(([key, value]) => form.append(key, value));
+        Object.entries(body).forEach(([key, value]) => {
+          // Sent as a file: a form field this size is refused over 1 MB.
+          if (key === "bookText") form.append("bookFile", new Blob([value], { type: "text/plain" }), "book.txt");
+          else form.append(key, value);
+        });
         form.append("cover", cover);
         res = await T2A.api("/api/render-upload", { method: "POST", body: form });
       } else {

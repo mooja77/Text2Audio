@@ -19,8 +19,14 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-# Policy follows README: about 5 GB free, based on the sourced 4.5 GB test peak.
-MIN_VRAM_GB = 5.0
+# The studio voice (Chatterbox) peaked at 4.5 GB in our tests. Whether it fits is decided
+# by the card's total memory: 5.5 lets every 6 GB card in (some report a little under 6)
+# and keeps 4 GB cards out. Free memory changes from minute to minute, and Windows holds
+# some of a card's memory, so a low figure is only a warning.
+MIN_TOTAL_VRAM_GB = 5.5
+LOW_FREE_VRAM_GB = 5.0
+LOW_FREE_WARNING = ("It needs about 4.5 GB while it works, so close games and other "
+                    "programs that use the graphics card first.")
 SMI_TIMEOUT_SECONDS = 15
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent.parent / "data" / "settings.json"
 
@@ -44,16 +50,18 @@ def _report(name, vram_gb, source, absent_reason=None, free_vram_gb=None) -> Gpu
     valid = (vram_gb is not None and math.isfinite(vram_gb) and vram_gb > 0
              and free_vram_gb is not None and math.isfinite(free_vram_gb)
              and 0 <= free_vram_gb <= vram_gb)
-    if not valid or free_vram_gb < MIN_VRAM_GB:
+    if not valid or vram_gb < MIN_TOTAL_VRAM_GB:
         have = ("an unknown amount of" if not valid
-                else f"{math.floor(free_vram_gb * 10) / 10:.1f} GB of")
+                else f"{math.floor(vram_gb * 10) / 10:.1f} GB of")
         return GpuReport(False, name, vram_gb, source,
-                         f"Found {name}, but it has {have} free memory and the studio voice "
-                         f"needs at least {MIN_VRAM_GB:g} GB. The fast voices will run on "
+                         f"Found {name}, but it has {have} memory and the studio voice "
+                         "needs a card with 6 GB or more. The fast voices will run on "
                          "your processor. Text2Audio still works.", free_vram_gb)
-    return GpuReport(True, name, vram_gb, source,
-                     f"Found {name} with {free_vram_gb:.1f} GB of free memory. "
-                     "The studio voice can use it.", free_vram_gb)
+    message = f"Found {name} with {vram_gb:.1f} GB of memory. The studio voice can use it."
+    if free_vram_gb < LOW_FREE_VRAM_GB:
+        message += (f" Only {math.floor(free_vram_gb * 10) / 10:.1f} GB is free right now. "
+                    + LOW_FREE_WARNING)
+    return GpuReport(True, name, vram_gb, source, message, free_vram_gb)
 
 
 def detect_with_nvidia_smi(run=None) -> GpuReport:
@@ -76,7 +84,7 @@ def detect_with_nvidia_smi(run=None) -> GpuReport:
                 continue
             if not all(math.isfinite(v) for v in (vram, free)) or not 0 <= free <= vram:
                 continue
-            if best is None or free > best[2]:
+            if best is None or (vram, free) > (best[1], best[2]):
                 best = (row[0].strip(), vram, free)
         if best is None:
             return _report(None, None, "none")

@@ -129,9 +129,9 @@ Nothing is uploaded anywhere — your text and audio never leave your computer.
 The installer sets up both voice engines:
 
 - **Studio Narrator** (Chatterbox by Resemble AI). This is the best-sounding voice and
-  the default when the hardware check finds usable NVIDIA CUDA and enough free GPU
-  memory. The current policy requires at least 5 GB free, based on the recorded
-  Chatterbox benchmark and a safety margin. It is much slower than the fast
+  the default when the hardware check finds an NVIDIA CUDA card with 6 GB of memory
+  or more. Chatterbox peaked at 4.5 GB in our tests, so close games and other programs
+  that use the graphics card before using it. It is much slower than the fast
   voices: on our test PC a book took about one and a half times as long to make as it
   lasts (a 10-hour book takes about 15 hours).
 - **Fast voices** (Kokoro). Fifteen British and American voices that work on any PC.

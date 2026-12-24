@@ -181,7 +181,7 @@ def stage_language(rep, run=_run, ready=md.language_ready):
 
 
 def stage_prepare(rep, **kw):
-    gpu = stage_hardware(rep, True, **kw)  # CUDA usability and free memory choose the Studio download
+    gpu = stage_hardware(rep, True, **kw)  # CUDA usability and total card memory choose the Studio download
     return stage_models(rep, gpu) and stage_language(rep)
 
 
