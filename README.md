@@ -82,7 +82,7 @@ speed — a CUDA build of PyTorch (`pip` pulls the CPU build by default). See
   **pronunciation dictionary** fixes tricky names.
 - 🎙️ **Studio narrator voice** — Chatterbox (Resemble AI, MIT), the best open-source
   model in our November 2026 bake-off, is available when the hardware check finds
-  usable NVIDIA CUDA and enough free GPU memory. Kokoro's 15 voices stay as the fast option for any PC.
+  an NVIDIA CUDA card with 6 GB of memory or more. Kokoro's 15 voices stay as the fast option for any PC.
 - 🎤 **Voice cloning** — upload ~10–30 s of speech and narrate in that voice, via
   Chatterbox (runs in an isolated worker). The code and weights are MIT, so cloned
   audiobooks can be sold. The app asks you once to confirm you have the right to

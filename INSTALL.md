@@ -28,7 +28,7 @@ A black window opens and walks through the setup automatically:
 - Checks that Python 3.10-3.12 is installed (it tries to fetch it with winget if not, and tells you what to do if that fails).
 - Creates a private workspace for the app (a `.venv` folder) so it doesn't touch the
   rest of your system.
-- Checks your **NVIDIA graphics card**, then checks CUDA and free GPU memory again
+- Checks your **NVIDIA graphics card**, then checks CUDA and the card's memory again
   after the dependencies are installed. It saves the result without replacing your
   other settings. If the Studio voice cannot use the GPU, the fast Kokoro voices
   still work on your processor.
@@ -36,7 +36,7 @@ A black window opens and walks through the setup automatically:
   build the audiobook file and help pronounce words).
 - Downloads and verifies the pinned models, with the current file, MB and percentage
   shown as it works. All 15 English Kokoro voices are included. Chatterbox is added
-  when the hardware check finds a usable GPU with enough free memory.
+  when the hardware check finds an NVIDIA card with 6 GB of memory or more.
 - Installs and checks the English language package, then verifies offline readiness.
 - Adds a **Text2Audio** shortcut to your Desktop after setup succeeds.
 
