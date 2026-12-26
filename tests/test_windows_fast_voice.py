@@ -58,3 +58,31 @@ def test_phonemes_over_the_graph_limit_are_all_rendered():
     assert len(calls) == 2
     assert [int(i) for call in calls for i in call["input_ids"][0, 1:-1]] == [1] * 511 + [2] * 3
     assert audio.size > 400
+
+
+def test_windows_setup_keeps_studio_off_even_on_a_capable_pc(monkeypatch, tmp_path):
+    import importlib.util
+    import os
+    import sys
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "windows" / "windows_app.py"
+    spec = importlib.util.spec_from_file_location("windows_app", source)
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    monkeypatch.setattr(installer, "APP", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.path", sys.path.copy())
+    monkeypatch.setattr("os.environ", os.environ.copy())
+    monkeypatch.setenv("T2A_DEVICE", "cuda")
+    monkeypatch.delenv("T2A_SETUP_CPU_ONLY", raising=False)
+    installer.configure()
+
+    def unexpected_gpu_check(*args, **kwargs):
+        raise AssertionError("Windows Setup must not check or install Studio")
+
+    decision = resolve_device(torch_module=SimpleNamespace(cuda=SimpleNamespace(
+        is_available=unexpected_gpu_check)))
+    assert decision.device == "cpu" and not decision.studio
+    assert "This Windows Setup" in decision.reason
+    assert not hasattr(installer, "install_studio")

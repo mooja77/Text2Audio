@@ -10,8 +10,8 @@ no command-line knowledge needed. If you're comfortable with a terminal, the
 
 Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and double-click
 **Text2Audio-Setup.exe** after downloading it. The fast voices start with about 100 MB
-of voice files. Setup shows download progress and adds the studio voice on supported
-NVIDIA cards. A 4 GB card uses the fast voices on your processor.
+of voice files. Setup shows download progress. This installer includes the fast voices
+for your processor. Studio and voice cloning are available through the source ZIP route.
 
 Open **Text2Audio** from Start or the desktop. Choose **Try a sample book**, pick a
 voice, and choose **Generate**. Open **Library** to play the result.

@@ -109,6 +109,8 @@ def _cuda_memory_gb(torch_module=None):
 
 def resolve_device(env=None, settings_path=None, torch_module=None, engine_installed=True):
     env = os.environ if env is None else env
+    if env.get('T2A_WINDOWS_SETUP') == '1':
+        return _cpu('This Windows Setup includes the fast voices. Choose a fast voice to make your audiobook.')
     forced = (env.get('T2A_DEVICE') or '').strip().lower()
     if forced == 'cpu':
         return _cpu(FORCED_CPU)
