@@ -94,6 +94,14 @@ def remove_books(library):
             continue
         if not isinstance(meta, dict) or meta.get("id") != book.name:
             continue
+        wav = book / "wav"
+        names = meta.get("wavFiles")
+        if isinstance(names, list) and wav.is_dir() and not is_link(wav):
+            for name in names:
+                if isinstance(name, str) and re.fullmatch(r"wav[/\\]chapter_\d{3,}\.wav", name):
+                    (wav / name.replace("\\", "/").split("/")[-1]).unlink(missing_ok=True)
+            if not any(wav.iterdir()):
+                wav.rmdir()
         for name in ("book.m4b", "cover.jpg", "manifest.json"):
             (book / name).unlink(missing_ok=True)
         if not any(book.iterdir()):

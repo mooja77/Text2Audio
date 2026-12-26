@@ -110,7 +110,12 @@ def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
     library = tmp_path / "new"
     book = library / "abcdef0123"
     book.mkdir(parents=True)
-    (book / "manifest.json").write_text('{"id":"abcdef0123"}')
+    (book / "manifest.json").write_text(
+        '{"id":"abcdef0123","wavFiles":["wav/chapter_001.wav","../legacy.m4b"]}')
+    wav = book / "wav"
+    wav.mkdir()
+    (wav / "chapter_001.wav").write_bytes(b"finished chapter")
+    (wav / "chapter_002.wav").write_bytes(b"unrelated recording")
     (book / "book.m4b").write_bytes(b"finished")
     (book / "cover.jpg").write_bytes(b"cover")
     extra = book / "manuscript.txt"
@@ -123,6 +128,8 @@ def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
     assert not (book / "book.m4b").exists()
     assert not (book / "cover.jpg").exists()
     assert not (book / "manifest.json").exists()
+    assert not (wav / "chapter_001.wav").exists()
+    assert (wav / "chapter_002.wav").read_bytes() == b"unrelated recording"
     assert extra.read_bytes() == b"keep me"
     assert legacy.read_bytes() == b"older book"
 
