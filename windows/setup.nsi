@@ -34,7 +34,7 @@ UninstPage instfiles
   System::Call 'kernel32::GetFileAttributesW(w "${Directory}") i.r1'
   ${If} $1 != -1
     IntOp $1 $1 & 0x410
-    ${If} $1 != 0x10
+    ${If} $1 <> 0x10
       !insertmacro Stop "Text2Audio needs a regular folder. It cannot use ${Directory}."
     ${EndIf}
   ${EndIf}
