@@ -109,8 +109,10 @@ if ($LASTEXITCODE) { throw 'Python build dependencies could not be installed' }
     --report (Join-Path $work 'windows-dependencies.json') -r (Join-Path $PSScriptRoot 'requirements.lock')
 if ($LASTEXITCODE) { throw 'Python dependency installation failed' }
 
+$manifest = Join-Path $stage 'payload-files.nsh'
+& (Join-Path $PSScriptRoot 'payload-manifest.ps1') -Payload $payload -Output $manifest
 $compiler = Join-Path $stage 'nsis-3.13\Bin\makensis.exe'
-& $compiler '/V2' "/DPAYLOAD=$payload" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'setup.nsi')
+& $compiler '/V2' "/DPAYLOAD=$payload" "/DMANIFEST=$manifest" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'setup.nsi')
 if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $output)) { throw 'Setup build failed' }
 Get-Item -LiteralPath $output | Select-Object FullName, Length
 Get-FileHash -LiteralPath $output

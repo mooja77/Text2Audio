@@ -13,7 +13,7 @@ Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and doub
 of voice files. Setup shows download progress. This installer includes the fast voices
 for your processor. Studio and voice cloning are available through the source ZIP route.
 
-Open **Text2Audio** from Start or the desktop. Choose **Try a sample book**, pick a
+Open **Text2Audio (Windows)** from Start. Choose **Try a sample book**, pick a
 voice, and choose **Generate**. Open **Library** to play the result.
 
 - If setup stops during a voice download, open the same Setup file again to continue.
@@ -21,10 +21,12 @@ voice, and choose **Generate**. Open **Library** to play the result.
   setup failure, share the error and the path to the setup log with support.
 - To update this copy, close the Text2Audio window and open the newer Setup file.
   Your books stay with this copy. Books from a separate source ZIP stay in that
-  folder until you move them.
+  folder. Open your old **Text2Audio** desktop shortcut to find them, or open the
+  **library** folder beside your old **Start Text2Audio.bat**.
 - To remove it, close the Text2Audio window and use **Settings → Apps → Installed
   apps → Text2Audio → Uninstall**. Choose **No** when asked to delete books to keep
-  them. The prompt shows their folder.
+  them. The prompt shows their folder. Your saved voices, settings and logs also
+  stay in the Text2Audio-Windows folder, along with any other files you put there.
 
 ## Installing from the source ZIP
 

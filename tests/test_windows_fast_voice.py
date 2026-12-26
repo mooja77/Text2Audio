@@ -86,3 +86,42 @@ def test_windows_setup_keeps_studio_off_even_on_a_capable_pc(monkeypatch, tmp_pa
     assert decision.device == "cpu" and not decision.studio
     assert "This Windows Setup" in decision.reason
     assert not hasattr(installer, "install_studio")
+
+
+def test_windows_setup_leaves_legacy_shortcut_and_removes_only_owned_files():
+    from pathlib import Path
+
+    windows = Path(__file__).resolve().parents[1] / "windows"
+    setup = (windows / "setup.nsi").read_text(encoding="utf-8")
+    assert '$DESKTOP\\Text2Audio.lnk' not in setup
+    assert "RMDir /r" not in setup
+    assert 'CheckOwnership' in setup
+    assert '!insertmacro RemovePayload' in setup
+
+
+def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
+    import importlib.util
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "windows" / "windows_app.py"
+    spec = importlib.util.spec_from_file_location("windows_app", source)
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    library = tmp_path / "new"
+    book = library / "abcdef0123"
+    book.mkdir(parents=True)
+    (book / "manifest.json").write_text('{"id":"abcdef0123"}')
+    (book / "book.m4b").write_bytes(b"finished")
+    (book / "cover.jpg").write_bytes(b"cover")
+    extra = book / "manuscript.txt"
+    extra.write_bytes(b"keep me")
+    legacy = tmp_path / "legacy.m4b"
+    legacy.write_bytes(b"older book")
+
+    installer.remove_books(library)
+
+    assert not (book / "book.m4b").exists()
+    assert not (book / "cover.jpg").exists()
+    assert not (book / "manifest.json").exists()
+    assert extra.read_bytes() == b"keep me"
+    assert legacy.read_bytes() == b"older book"

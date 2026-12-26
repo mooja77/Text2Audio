@@ -1,5 +1,8 @@
 """Set up or start the destination-owned Windows copy."""
+import json
 import os
+import re
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -71,7 +74,36 @@ def setup():
         rep.say(_log_line(log_path, written and rep.log_ok))
 
 
+def remove_books(library):
+    def is_link(path):
+        status = path.lstat()
+        return (stat.S_ISLNK(status.st_mode) or
+                bool(getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+
+    if not library.is_dir() or any(is_link(path) for path in (library, library.parent)):
+        return
+    for book in library.iterdir():
+        if not re.fullmatch(r"[a-f0-9]{10}", book.name) or is_link(book) or not book.is_dir():
+            continue
+        manifest = book / "manifest.json"
+        if not manifest.is_file() or is_link(manifest):
+            continue
+        try:
+            meta = json.loads(manifest.read_text(encoding="utf-8"))
+        except (UnicodeError, ValueError):
+            continue
+        if not isinstance(meta, dict) or meta.get("id") != book.name:
+            continue
+        for name in ("book.m4b", "cover.jpg", "manifest.json"):
+            (book / name).unlink(missing_ok=True)
+        if not any(book.iterdir()):
+            book.rmdir()
+
+
 def main():
+    if sys.argv[1:] == ["remove-books"]:
+        remove_books(USER / "library")
+        return 0
     configure()
     if sys.argv[1:] == ["setup"]:
         return setup()
