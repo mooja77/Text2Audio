@@ -59,6 +59,96 @@ const targets = [
     run: (e) => e.Voices.sample('af_heart', e.btn), prefix: 'Sample failed: ' },
 ];
 
+
+function createFixture(fetchImpl) {
+  const elements = new Map(), streams = [];
+  const node = () => ({
+    value: '', style: {}, dataset: {}, files: [], innerHTML: '', textContent: '',
+    classList: { toggle() {}, add() {}, remove() {} },
+    querySelectorAll: () => [], setAttribute(key, value) { this[key] = value; },
+  });
+  const doc = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, node());
+      return elements.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const ctx = vm.createContext({
+    window: { addEventListener() {} }, document: doc, fetch: fetchImpl,
+    localStorage: { setItem() {}, removeItem() {} }, location: {},
+    EventSource: class {
+      constructor(url) { this.url = url; streams.push(this); }
+      close() { this.closed = true; }
+      emit(event) { this.onmessage({ data: JSON.stringify(event) }); }
+    },
+    File: class { constructor(parts, name) { this.name = name; this.size = parts[0].length; } },
+    FormData: class { append() {} },
+    Onboarding: { advanceTo() {}, complete() {} },
+  });
+  for (const f of ['app.js', 'create.js', 'library.js']) {
+    vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), ctx, { filename: f });
+  }
+  const get = id => doc.getElementById(id);
+  const [T2A, Create, Library] = vm.runInContext('[T2A, Create, Library]', ctx);
+  T2A.refreshHealth = () => {};
+  T2A.toast = T2A.alert = () => {};
+  T2A.api = () => new Promise(() => {}); // Leave chapter reading in flight.
+  Create.bind();
+  return { get, doc, T2A, Create, Library, streams };
+}
+
+async function exampleBehavior() {
+  let finish, requests = 0;
+  const f = createFixture(() => {
+    requests++;
+    return new Promise(resolve => { finish ||= resolve; });
+  });
+  const first = f.get('use-example').onclick();
+  const waiting = f.get('use-example').textContent;
+  f.get('use-example').onclick();
+  f.doc.activeElement = f.get('f-title');
+  f.Create.addFiles([{ name: 'mine.txt', size: 12 }]);
+  f.get('f-title').value = 'My draft';
+  f.get('f-title').oninput();
+  finish(resp(true, 200, 'sample'));
+  await first;
+  assert.equal(f.T2A.state.files[0].name, 'mine.txt', 'late example preserves manuscript');
+  assert.equal(f.get('f-title').value, 'My draft');
+  assert.equal(f.doc.activeElement, f.get('f-title'));
+  assert.equal(waiting, 'Loading example…');
+  assert.equal(requests, 1);
+  assert.match(f.get('example-status').textContent, /Your draft is still here/);
+  await f.get('use-example').onclick();
+  assert.equal(requests, 1, 'existing draft refuses an example');
+
+  const empty = createFixture(async () => resp(true, 200, 'sample'));
+  await empty.get('use-example').onclick();
+  assert.equal(empty.T2A.state.files[0].name, 'safe-example-book.txt');
+  assert.equal(empty.get('example-status').textContent, 'Example file added.');
+  assert.equal(empty.T2A.state.ingestReady, false);
+  assert.equal(empty.get('gen').disabled, true);
+
+  const retry = createFixture(async () => resp(false, 404, 'missing'));
+  await retry.get('use-example').onclick();
+  assert.match(retry.get('example-status').textContent, /Couldn.t load the example/);
+  assert.equal(retry.T2A.state.files.length, 0);
+  assert.equal(retry.get('use-example')['aria-disabled'], 'false');
+
+  let refuse;
+  const later = createFixture(() => new Promise((resolve, reject) => { refuse = reject; }));
+  const pending = later.get('use-example').onclick();
+  later.get('book-text').value = 'My prepared text';
+  later.get('book-text').oninput();
+  const status = later.get('example-status').textContent;
+  refuse(new Error('late'));
+  await pending;
+  assert.match(status, /Your draft is still here/);
+  assert.equal(later.get('example-status').textContent, status);
+  assert.equal(later.get('book-text').value, 'My prepared text');
+}
+
 (async () => {
   for (const t of targets) {
     for (const s of scenarios) {
@@ -80,5 +170,6 @@ const targets = [
       }
     }
   }
+  await exampleBehavior();
   console.log('ui behaviour ok');
 })().catch(err => { console.error(err && err.stack || err); process.exit(1); });
