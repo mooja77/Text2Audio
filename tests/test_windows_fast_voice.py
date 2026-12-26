@@ -144,7 +144,7 @@ def test_windows_setup_stages_copyleft_and_voice_notices():
     windows = Path(__file__).resolve().parents[1] / "windows"
     notices = windows / "notices"
     source = (notices / "SOURCE-AND-NOTICES.txt").read_text(encoding="utf-8")
-    for item in ("946fcce07b", "4870adfa25b1a32b4361592f1be8a40337c58d6c",
+    for item in ("ffmpeg-9.0.3.tar.xz", "4870adfa25b1a32b4361592f1be8a40337c58d6c",
                  "phonemizer-fork", "libsndfile", "num2words", "Misaki", "1939ad2a"):
         assert item in source
     for licence in ("GPL-3.0.txt", "LGPL-2.1.txt", "Apache-2.0.txt", "espeakng-loader-MIT.txt"):
@@ -152,3 +152,47 @@ def test_windows_setup_stages_copyleft_and_voice_notices():
     build = (windows / "build.ps1").read_text(encoding="utf-8")
     assert "'notices'" in build
     assert "'BUILD-CONFIG.txt'" in build
+
+def test_windows_setup_uses_source_built_audio_and_designated_crt():
+    from pathlib import Path
+
+    windows = Path(__file__).resolve().parents[1] / "windows"
+    build = (windows / "build.ps1").read_text(encoding="utf-8")
+    assert "/GyanD/" not in build
+    assert "libsndfile_x64.dll" in build
+    assert "Microsoft.VC143.CRT" in build
+    assert "VC_redist.x64-14.52" not in build
+    assert "'Audio-Sources'" in build
+    profile = (windows / "ffmpeg-profile.sh").read_text(encoding="utf-8")
+    assert "--disable-autodetect" in profile
+    assert "--disable-network" in profile
+    assert "mp3_mf" in profile and "libmp3lame" not in profile
+    audio_build = (windows / "build-audio-tools.ps1").read_text(encoding="utf-8")
+    assert "-DENABLE_EXTERNAL_LIBS=OFF" in audio_build
+    assert "-DENABLE_MPEG=OFF" in audio_build
+
+def test_windows_setup_uses_the_system_mp3_encoder(monkeypatch, tmp_path):
+    import zipfile
+    from pathlib import Path
+    from backend import quality
+
+    class Library:
+        def get(self, _):
+            return {"wavKept": True, "wavFiles": ["one.wav"], "chapters": [{"title": "Chapter One"}]}
+
+        def new_dir(self, _):
+            return tmp_path
+
+    def fake_ffmpeg(args):
+        assert args[args.index("-c:a") + 1] == "mp3_mf"
+        assert args[args.index("-b:a") + 1] == "192k"
+        Path(args[-1]).write_bytes(b"fixture")
+
+    monkeypatch.setenv("T2A_WINDOWS_SETUP", "1")
+    monkeypatch.setattr(quality, "_run", fake_ffmpeg)
+    archive = Path(quality.build_chapter_export(Library(), "book", "acx-review"))
+    try:
+        with zipfile.ZipFile(archive) as result:
+            assert result.read("001_Chapter_One.mp3") == b"fixture"
+    finally:
+        archive.unlink()

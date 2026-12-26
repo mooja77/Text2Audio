@@ -88,9 +88,10 @@ def build_chapter_export(library, id: str, profile: str) -> str:
                 else:
                     name = f"{index:03d}_{safe_title}.mp3"
                     output = os.path.join(temp_dir, name)
+                    encoder = "mp3_mf" if os.environ.get("T2A_WINDOWS_SETUP") == "1" else "libmp3lame"
                     _run(["ffmpeg", "-y", "-i", source, "-af",
                           "loudnorm=I=-20:TP=-3:LRA=11,aresample=44100",
-                          "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", output])
+                          "-ac", "1", "-c:a", encoder, "-b:a", "192k", output])
                     exported.append((output, name))
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for source, name in exported:

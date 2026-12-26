@@ -11,12 +11,14 @@ licence texts in the bundled Python directory and its site-packages.
 Text2Audio app and Windows build scripts:
 https://github.com/mooja77/Text2Audio
 
-FFmpeg and ffprobe run as separate GPLv3 programs. See audio/LICENSE and
-audio/BUILD-CONFIG.txt, which records the configuration of this binary.
-Gyan 9.0.2 essentials build: https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2
-FFmpeg source: https://github.com/FFmpeg/FFmpeg/commit/946fcce07b
-The matching source and build scripts for the statically linked libraries
-must also be made available at no charge alongside a public Setup download.
+FFmpeg and ffprobe run as separate LGPL-2.1-or-later programs built from
+https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz
+Audio-Sources beside Setup contains the exact archive, licence text, build
+scripts, configuration and SHA-256 checksums. The build uses FFmpeg's own
+codecs and Windows Media Foundation for MP3 export. GPL and third-party
+codec libraries are disabled. The installed audio directory contains the
+licence and build configuration. Compatible builds of ffmpeg.exe and
+ffprobe.exe can replace the included copies in that directory.
 
 eSpeak NG: GPL-3.0-or-later. The 0.2.4 loader build workflow uses eSpeak NG
 1.52.0. The Python loader's upstream MIT notice is included.
@@ -29,11 +31,10 @@ https://pypi.org/project/phonemizer-fork/3.3.2/#files
 
 SoundFile 0.14.0 is BSD-3-Clause. Its libsndfile DLL is LGPL-2.1-or-later.
 https://github.com/bastibe/python-soundfile/tree/0.14.0
-https://github.com/bastibe/libsndfile-binaries/tree/a3e6f9769d0c7e91d2d036cf0fdbe5b4bbf18b87
-https://github.com/libsndfile/libsndfile/tree/1.2.2
-The binary repository lists linked FLAC, Ogg Vorbis, Opus, mpg123 and LAME.
-Its Windows build runs vcpkg against an unpinned ports tree. The exact
-ports revision and linked versions are needed for corresponding source.
+https://github.com/libsndfile/libsndfile/releases/tag/1.2.2
+The included DLL is built from upstream libsndfile-1.2.2.tar.xz with
+external formats and MPEG disabled. Audio-Sources contains that archive,
+the licence text, build script and checksums.
 
 num2words 0.5.14: GNU LGPL. Source and licence:
 https://pypi.org/project/num2words/0.5.14/#files
@@ -53,5 +54,5 @@ onnx-community contributors (Apache-2.0). See Apache-2.0.txt.
 https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
 
 Microsoft Visual C++ app-local runtime redistribution terms:
-https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
 https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
