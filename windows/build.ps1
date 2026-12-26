@@ -39,6 +39,9 @@ $pip = Get-VerifiedFile 'pip-26.0.1-py3-none-any.whl' `
 $ffmpeg = Get-VerifiedFile 'ffmpeg-9.0.2-essentials_build.zip' `
     'https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip' `
     '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba'
+$vcRedist = Get-VerifiedFile 'VC_redist.x64-14.52.37029.0.exe' `
+    'https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe' `
+    '9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9'
 
 $payload = Join-Path $stage 'payload'
 $pythonDir = Join-Path $payload 'python'
@@ -52,6 +55,36 @@ Copy-Item -LiteralPath $pip -Destination $pythonDir
 Set-Content (Join-Path $pythonDir 'python313._pth') -Encoding ascii -Value @(
     'python313.zip', '.', '..\app', 'pip-26.0.1-py3-none-any.whl', 'Lib\site-packages', 'import site'
 )
+
+# The offsets correspond to the attached cabinet in the exact, hash-checked Microsoft EXE above.
+# Extract its x64 CRT cabinet without running the redistributable or changing Windows.
+$vcDir = Join-Path $stage 'vc'
+New-Item -ItemType Directory -Force $vcDir | Out-Null
+$cab = Join-Path $vcDir 'payload.cab'
+$bytes = [IO.File]::ReadAllBytes($vcRedist)
+$payloadOffset = 629952
+$payloadSize = 18223522
+if ([Text.Encoding]::ASCII.GetString($bytes, $payloadOffset, 4) -ne 'MSCF' -or
+    [BitConverter]::ToUInt32($bytes, $payloadOffset + 8) -ne $payloadSize) { throw 'Unexpected Visual C++ cabinet layout' }
+$stream = [IO.File]::Create($cab)
+try { $stream.Write($bytes, $payloadOffset, $payloadSize) }
+finally { $stream.Dispose() }
+$expand = Join-Path $env:SystemRoot 'System32\expand.exe'
+& $expand '-F:a4' $cab $vcDir
+if ($LASTEXITCODE) { throw 'Could not extract the x64 CRT cabinet' }
+& $expand '-F:*.dll_amd64' (Join-Path $vcDir 'a4') $vcDir
+if ($LASTEXITCODE) { throw 'Could not extract the app-local CRT libraries' }
+$crtFiles = @('concrt140.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
+    'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll', 'vcruntime140.dll',
+    'vcruntime140_1.dll', 'vcruntime140_threads.dll')
+foreach ($crt in $crtFiles) {
+    $target = Join-Path $pythonDir $crt
+    Copy-Item -LiteralPath (Join-Path $vcDir "${crt}_amd64") -Destination $target -Force
+    $signature = Get-AuthenticodeSignature -LiteralPath $target
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
+        throw "Unverified Microsoft CRT file: $crt"
+    }
+}
 
 $ffmpegDir = Join-Path $stage 'ffmpeg-9.0.2-essentials_build'
 foreach ($file in 'bin\ffmpeg.exe', 'bin\ffprobe.exe', 'LICENSE', 'README.txt') {

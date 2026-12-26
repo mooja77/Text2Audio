@@ -21,6 +21,7 @@ links and verdicts, is in [`docs/LICENSES.md`](docs/LICENSES.md).
 | **kokoro**, **misaki** (Python packages) | Fast narrator voices, text-to-phoneme | Apache-2.0 | |
 | **Kokoro-82M ONNX** (`onnx-community/Kokoro-82M-v1.0-ONNX`, revision `1939ad2a`) | Windows Setup processor voices | Apache-2.0 | [Model and voice files](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231). |
 | **ONNX Runtime** | Windows Setup processor inference | MIT | [Source](https://github.com/microsoft/onnxruntime). |
+| **Microsoft Visual C++ v14 runtime** | App-local native libraries in Windows Setup | Microsoft redistributable | [Redistributable files and local deployment](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170). |
 
 > **Selling audiobooks:** both engines are open source and allow commercial use.
 > Audiobooks made with the studio voice, a Kokoro voice, or a clone of a voice
