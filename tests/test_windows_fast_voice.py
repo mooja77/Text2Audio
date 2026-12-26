@@ -196,3 +196,21 @@ def test_windows_setup_uses_the_system_mp3_encoder(monkeypatch, tmp_path):
             assert result.read("001_Chapter_One.mp3") == b"fixture"
     finally:
         archive.unlink()
+
+def test_quality_checks_only_the_audio_when_a_book_has_cover_art(monkeypatch):
+    from types import SimpleNamespace
+    from backend import quality
+
+    monkeypatch.setattr(quality, "_run", lambda _: SimpleNamespace(
+        stdout='{"streams":[{"codec_type":"video"},{"codec_type":"audio","codec_name":"aac"}]}'
+    ))
+
+    def measure(args, **_):
+        assert args[args.index("-map") + 1] == "0:a:0"
+        return SimpleNamespace(stderr="mean_volume: -23.5 dB\nmax_volume: -4.0 dB")
+
+    monkeypatch.setattr(quality.subprocess, "run", measure)
+    result = quality.inspect_audio("covered-book.m4b")
+    assert result["codec"] == "aac"
+    assert result["meanDb"] == -23.5
+    assert result["peakDb"] == -4.0

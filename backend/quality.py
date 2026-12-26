@@ -17,7 +17,7 @@ def inspect_audio(path: str) -> dict:
     payload = json.loads(probe.stdout)
     audio = next((s for s in payload.get("streams", []) if s.get("codec_type") == "audio"), {})
     measured = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+        ["ffmpeg", "-hide_banner", "-i", path, "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"],
         capture_output=True, text=True)
     text = measured.stderr
 
