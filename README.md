@@ -29,7 +29,7 @@ commercial use, so you may sell the audiobooks you make.
 
 1. Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and choose **Text2Audio-Setup.exe** under **Assets** if it is listed.
 2. Double-click **Text2Audio-Setup.exe**, then wait for the voices to finish downloading. Setup includes Python and works with a standard Windows x64 account.
-3. Open **Text2Audio** from Start or your desktop. Choose **Try a sample book** to try your first audiobook. Keep the Text2Audio window open while you use it.
+3. Open **Text2Audio (Windows)** from Start. Choose **Try a sample book** to try your first audiobook. Keep the Text2Audio window open while you use it.
 
 If the release only lists a ZIP, follow the [source ZIP instructions](INSTALL.md#installing-from-the-source-zip).
 

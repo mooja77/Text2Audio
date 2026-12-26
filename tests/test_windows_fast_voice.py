@@ -99,6 +99,8 @@ def test_windows_setup_leaves_legacy_shortcut_and_removes_only_owned_files():
     assert "GetFullPathNameW" in setup
     assert 'CheckOwnership' in setup
     assert '!insertmacro RemovePayload' in setup
+    readme = (windows.parent / "README.md").read_text(encoding="utf-8")
+    assert "Open **Text2Audio (Windows)** from Start" in readme
 
 
 def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
