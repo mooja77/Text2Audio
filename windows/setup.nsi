@@ -57,6 +57,18 @@ UninstPage instfiles
   ${EndIf}
 !macroend
 
+; Only enter real cache folders next to shipped Python sources.
+!macro BeginBytecodeDirectory Directory
+  System::Call 'kernel32::GetFileAttributesW(w "${Directory}") i.r1'
+  IntOp $1 $1 & 0x410
+  ${If} $1 == 0x10
+!macroend
+
+!macro EndBytecodeDirectory Directory
+    RMDir "${Directory}"
+  ${EndIf}
+!macroend
+
 !macro Ownership Prefix
 Function ${Prefix}CheckOwnership
   System::Call 'kernel32::GetFullPathNameW(w "$INSTDIR", i ${NSIS_MAX_STRLEN}, w .r0, p 0) i.r1'
@@ -152,7 +164,7 @@ Section
     !insertmacro Stop "Setup could not copy every file. Close Text2Audio and run Setup again."
   ${EndIf}
   DetailPrint "Preparing your first voices. You only need the internet for this download."
-  nsExec::ExecToLog '"$INSTDIR\python\python.exe" "$INSTDIR\app\windows_app.py" setup'
+  nsExec::ExecToLog '"$INSTDIR\python\python.exe" -B "$INSTDIR\app\windows_app.py" setup'
   Pop $0
   ${If} $0 != 0
     !insertmacro Stop "Open Setup again to continue.$\r$\nSetup log: $INSTDIR\user\logs\install.log"
@@ -160,9 +172,9 @@ Section
 
   SetOutPath "$INSTDIR"
   ${If} $Mode == "portable"
-    CreateShortcut "$INSTDIR\Text2Audio (Windows).lnk" "$INSTDIR\python\python.exe" '"$INSTDIR\app\windows_app.py"'
+    CreateShortcut "$INSTDIR\Text2Audio (Windows).lnk" "$INSTDIR\python\python.exe" '-B "$INSTDIR\app\windows_app.py"'
   ${Else}
-    CreateShortcut "$SMPROGRAMS\${START_LINK}" "$INSTDIR\python\python.exe" '"$INSTDIR\app\windows_app.py"'
+    CreateShortcut "$SMPROGRAMS\${START_LINK}" "$INSTDIR\python\python.exe" '-B "$INSTDIR\app\windows_app.py"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Text2Audio"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\${UNINSTALLER}"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
@@ -170,6 +182,12 @@ Section
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
   ${EndIf}
 SectionEnd
+
+Function un.RemoveProgramFiles
+  SetOutPath "$TEMP"
+  !insertmacro RemoveBytecode
+  !insertmacro RemovePayload
+FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
@@ -186,8 +204,7 @@ Section "Uninstall"
   ClearErrors
   ${GetOptions} $3 "/UPGRADE" $0
   ${IfNot} ${Errors}
-    SetOutPath "$TEMP"
-    !insertmacro RemovePayload
+    Call un.RemoveProgramFiles
     Return
   ${EndIf}
   ${If} ${FileExists} "$INSTDIR\user\library\*.*"
@@ -204,15 +221,14 @@ Section "Uninstall"
       MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Delete the audiobooks made with this copy of Text2Audio?$\r$\nChoose No to keep them in $INSTDIR\user\library." /SD IDNO IDNO KeepBooks
     ${EndIf}
     ClearErrors
-    ExecWait '"$INSTDIR\python\python.exe" "$INSTDIR\app\windows_app.py" remove-books' $0
+    ExecWait '"$INSTDIR\python\python.exe" -B "$INSTDIR\app\windows_app.py" remove-books' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
       !insertmacro Stop "The books could not all be removed. Close any open audiobooks and try again."
     ${EndIf}
   ${EndIf}
   KeepBooks:
-  SetOutPath "$TEMP"
-  !insertmacro RemovePayload
+  Call un.RemoveProgramFiles
   ${If} $Mode == "installed"
     Delete "$SMPROGRAMS\${START_LINK}"
     DeleteRegKey HKCU "${UNINSTALL_KEY}"

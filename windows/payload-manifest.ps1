@@ -1,4 +1,8 @@
-param([Parameter(Mandatory)][string]$Payload, [Parameter(Mandatory)][string]$Output)
+param(
+    [Parameter(Mandatory)][string]$Payload,
+    [Parameter(Mandatory)][string]$Output,
+    [Parameter(Mandatory)][ValidatePattern('^cpython-\d+$')][string]$CacheTag
+)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($Payload).TrimEnd('\')
 $items = Get-ChildItem -LiteralPath $root -Recurse -Force | Where-Object { $_.Extension -ne '.pyc' }
@@ -17,6 +21,20 @@ function Format-Path($Item) {
     '!macroend'
     '!macro CheckPayloadFiles'
     $files | ForEach-Object { '  !insertmacro CheckFileAbsent "{0}"' -f (Format-Path $_) }
+    '!macroend'
+    '!macro RemoveBytecode'
+    $files | Where-Object { $_.Extension -eq '.py' -and (Format-Path $_) -match '^\$INSTDIR\\(app|python)\\' } |
+        Group-Object DirectoryName | ForEach-Object {
+            $cache = (Format-Path $_.Group[0].Directory) + '\__pycache__'
+            '  !insertmacro BeginBytecodeDirectory "{0}"' -f $cache
+            foreach ($source in $_.Group) {
+                $name = $source.BaseName.Replace('$', '$$')
+                foreach ($optimization in '', '.opt-1', '.opt-2') {
+                    '    !insertmacro RemoveFile "{0}\{1}.{2}{3}.pyc"' -f $cache, $name, $CacheTag, $optimization
+                }
+            }
+            '  !insertmacro EndBytecodeDirectory "{0}"' -f $cache
+        }
     '!macroend'
     '!macro RemovePayload'
     $files | ForEach-Object { '  !insertmacro RemoveFile "{0}"' -f (Format-Path $_) }

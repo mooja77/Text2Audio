@@ -125,8 +125,10 @@ foreach ($file in 'FFmpeg-LGPL-2.1.txt', 'libsndfile-LGPL-2.1.txt') {
 Copy-Item -LiteralPath (Join-Path $nativeAudio 'BUILD-CONFIG.txt'), (Join-Path $nativeAudio 'SHA256SUMS.txt'), (Join-Path $nativeAudio 'PE-IMPORTS.txt') -Destination $audioSources
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-audio-tools.ps1'), (Join-Path $PSScriptRoot 'ffmpeg-profile.sh') -Destination $audioSources
 
+$cacheTag = & $exe -B -c 'import sys; print(sys.implementation.cache_tag)'
+if ($LASTEXITCODE) { throw 'Could not identify the bundled Python bytecode format' }
 $manifest = Join-Path $stage 'payload-files.nsh'
-& (Join-Path $PSScriptRoot 'payload-manifest.ps1') -Payload $payload -Output $manifest
+& (Join-Path $PSScriptRoot 'payload-manifest.ps1') -Payload $payload -Output $manifest -CacheTag $cacheTag
 $compiler = Join-Path $stage 'nsis-3.13\Bin\makensis.exe'
 & $compiler '/V2' "/DPAYLOAD=$payload" "/DMANIFEST=$manifest" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'setup.nsi')
 if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $output)) { throw 'Setup build failed' }

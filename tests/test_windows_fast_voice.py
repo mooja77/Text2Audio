@@ -223,3 +223,46 @@ def test_quality_checks_only_the_audio_when_a_book_has_cover_art(monkeypatch):
     assert result["codec"] == "aac"
     assert result["meanDb"] == -23.5
     assert result["peakDb"] == -4.0
+
+
+def test_setup_does_not_write_python_bytecode():
+    from pathlib import Path
+
+    setup = (Path(__file__).resolve().parents[1] / "windows" / "setup.nsi").read_text(encoding="utf-8")
+    assert setup.count(r'python.exe" -B "$INSTDIR\app\windows_app.py"') == 2
+    assert setup.count("python.exe\" '-B \"$INSTDIR\\app\\windows_app.py\"'") == 2
+
+
+def test_removal_manifest_lists_only_bytecode_for_shipped_python_sources(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    import pytest
+
+    powershell = shutil.which("pwsh") or shutil.which("powershell")
+    if not powershell:
+        pytest.skip("PowerShell is required to generate the Windows payload manifest")
+    payload = tmp_path / "payload"
+    for relative in (
+        "app/backend/shipped.py", "python/Lib/site-packages/package.py",
+        "app/backend/__pycache__/unrelated.cpython-313.pyc", "user/data/settings.json",
+    ):
+        file = payload / relative
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("", encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "windows" / "payload-manifest.ps1"
+    output = tmp_path / "payload.nsh"
+    subprocess.run(
+        [powershell, "-NoProfile", "-File", str(script), "-Payload", str(payload),
+         "-Output", str(output), "-CacheTag", "cpython-313"],
+        check=True, capture_output=True, text=True,
+    )
+    manifest = output.read_text(encoding="utf-8-sig")
+    cache_cleanup = manifest.split("!macro RemoveBytecode\n", 1)[1].split("!macroend", 1)[0]
+    for suffix in ("cpython-313.pyc", "cpython-313.opt-1.pyc", "cpython-313.opt-2.pyc"):
+        assert f"shipped.{suffix}" in cache_cleanup
+        assert f"package.{suffix}" in cache_cleanup
+    assert "unrelated" not in cache_cleanup
+    assert "settings.json" not in cache_cleanup
+    assert "RMDir /r" not in cache_cleanup
