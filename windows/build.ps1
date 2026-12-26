@@ -90,10 +90,10 @@ $ffmpegDir = Join-Path $stage 'ffmpeg-9.0.2-essentials_build'
 foreach ($file in 'bin\ffmpeg.exe', 'bin\ffprobe.exe', 'LICENSE', 'README.txt') {
     Copy-Item -LiteralPath (Join-Path $ffmpegDir $file) -Destination $audioDir
 }
-Set-Content (Join-Path $audioDir 'SOURCE.txt') @(
-    'FFmpeg build and source: https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2'
-    'FFmpeg source tag: https://git.ffmpeg.org/gitweb/ffmpeg.git/tag/n9.0.2'
-)
+$ffmpegConfig = & (Join-Path $audioDir 'ffmpeg.exe') -buildconf 2>&1
+if ($LASTEXITCODE) { throw 'Could not record the FFmpeg binary configuration' }
+$ffmpegConfig | Out-File -LiteralPath (Join-Path $audioDir 'BUILD-CONFIG.txt') -Encoding utf8
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices') -Destination $appDir -Recurse
 
 foreach ($name in 'server.py', 'LICENSE', 'THIRD_PARTY_LICENSES.md', 'backend', 'pipeline', 'web', 'samples', 'scripts', 'docs') {
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $appDir -Recurse

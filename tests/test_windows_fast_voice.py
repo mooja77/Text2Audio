@@ -125,3 +125,19 @@ def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
     assert not (book / "manifest.json").exists()
     assert extra.read_bytes() == b"keep me"
     assert legacy.read_bytes() == b"older book"
+
+
+def test_windows_setup_stages_copyleft_and_voice_notices():
+    from pathlib import Path
+
+    windows = Path(__file__).resolve().parents[1] / "windows"
+    notices = windows / "notices"
+    source = (notices / "SOURCE-AND-NOTICES.txt").read_text(encoding="utf-8")
+    for item in ("946fcce07b", "4870adfa25b1a32b4361592f1be8a40337c58d6c",
+                 "phonemizer-fork", "libsndfile", "num2words", "Misaki", "1939ad2a"):
+        assert item in source
+    for licence in ("GPL-3.0.txt", "LGPL-2.1.txt", "Apache-2.0.txt", "espeakng-loader-MIT.txt"):
+        assert (notices / licence).stat().st_size > 500
+    build = (windows / "build.ps1").read_text(encoding="utf-8")
+    assert "'notices'" in build
+    assert "'BUILD-CONFIG.txt'" in build

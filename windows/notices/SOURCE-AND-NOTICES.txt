@@ -1,0 +1,57 @@
+Text2Audio Windows notices and source
+====================================
+
+Text2Audio's own code is available under MIT. This Windows build combines
+that code with the GPL pronunciation engine. The combined Python app is
+distributed under GPL-3.0-or-later. The notices and permissions for its
+individual components continue to apply. See LICENSE, GPL-3.0.txt and
+THIRD_PARTY_LICENSES.md. Python and the installed libraries carry their
+licence texts in the bundled Python directory and its site-packages.
+
+Text2Audio app and Windows build scripts:
+https://github.com/mooja77/Text2Audio
+
+FFmpeg and ffprobe run as separate GPLv3 programs. See audio/LICENSE and
+audio/BUILD-CONFIG.txt, which records the configuration of this binary.
+Gyan 9.0.2 essentials build: https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2
+FFmpeg source: https://github.com/FFmpeg/FFmpeg/commit/946fcce07b
+The matching source and build scripts for the statically linked libraries
+must also be made available at no charge alongside a public Setup download.
+
+eSpeak NG: GPL-3.0-or-later. The 0.2.4 loader build workflow uses eSpeak NG
+1.52.0. The Python loader's upstream MIT notice is included.
+https://github.com/thewh1teagle/espeakng-loader/tree/146599e29be31bf17d99f0bcb7dbb2f92aef3d95
+https://github.com/thewh1teagle/espeakng-loader/blob/146599e29be31bf17d99f0bcb7dbb2f92aef3d95/.github/workflows/build.yml
+https://github.com/espeak-ng/espeak-ng/tree/4870adfa25b1a32b4361592f1be8a40337c58d6c
+
+phonemizer-fork 3.3.2: GPL-3.0-or-later.
+https://pypi.org/project/phonemizer-fork/3.3.2/#files
+
+SoundFile 0.14.0 is BSD-3-Clause. Its libsndfile DLL is LGPL-2.1-or-later.
+https://github.com/bastibe/python-soundfile/tree/0.14.0
+https://github.com/bastibe/libsndfile-binaries/tree/a3e6f9769d0c7e91d2d036cf0fdbe5b4bbf18b87
+https://github.com/libsndfile/libsndfile/tree/1.2.2
+The binary repository lists linked FLAC, Ogg Vorbis, Opus, mpg123 and LAME.
+Its Windows build runs vcpkg against an unpinned ports tree. The exact
+ports revision and linked versions are needed for corresponding source.
+
+num2words 0.5.14: GNU LGPL. Source and licence:
+https://pypi.org/project/num2words/0.5.14/#files
+
+To test a compatible modified library, close Text2Audio and replace the
+separately loaded DLL in python/Lib/site-packages/_soundfile_data or the
+num2words package in python/Lib/site-packages. See LGPL-2.1.txt. You may
+modify these libraries for your own use and reverse engineer the app to
+debug those changes, as provided by the LGPL.
+
+English phoneme substitutions adapted from hexgrad/Misaki (Apache-2.0).
+Text2Audio uses the substitutions outside Misaki's original pipeline.
+https://github.com/hexgrad/misaki/tree/fba1236595f2d2bf21d414ba6e57d25256afada3
+
+Kokoro model, voices and phoneme vocabulary by hexgrad and the
+onnx-community contributors (Apache-2.0). See Apache-2.0.txt.
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+
+Microsoft Visual C++ app-local runtime redistribution terms:
+https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution
+https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files

@@ -37,7 +37,9 @@ links and verdicts, is in [`docs/LICENSES.md`](docs/LICENSES.md).
 The source ZIP gets these through pip or winget. Windows Setup bundles the
 unmodified eSpeak NG, phonemizer, ffmpeg, ffprobe and SoundFile dependencies
 from the pinned build inputs. Ship the corresponding source with distributed
-Windows Setup binaries, as well as the component license notices.
+Windows Setup binaries, as well as the component license notices. The combined
+Windows Python runtime is distributed under GPL-3.0-or-later. See the [Windows
+notices and source links](windows/notices/SOURCE-AND-NOTICES.txt).
 
 - **espeak-ng** — phonemizer backend for Kokoro (GPL-3.0-or-later). The Windows
   installer installs it with winget. Kokoro's dependency chain
