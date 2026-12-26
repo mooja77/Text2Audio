@@ -6,7 +6,31 @@ no command-line knowledge needed. If you're comfortable with a terminal, the
 
 ---
 
-## 1. Download
+## Windows Setup
+
+Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and double-click
+**Text2Audio-Setup.exe** after downloading it. The fast voices start with about 100 MB
+of voice files. Setup shows download progress and adds the studio voice on supported
+NVIDIA cards. A 4 GB card uses the fast voices on your processor.
+
+Open **Text2Audio** from Start or the desktop. Choose **Try a sample book**, pick a
+voice, and choose **Generate**. Open **Library** to play the result.
+
+- If setup stops during a voice download, open the same Setup file again to continue.
+- If Windows blocks Setup or a file it uses, leave the security setting on. For a
+  setup failure, share the error and the path to the setup log with support.
+- To update this copy, close the Text2Audio window and open the newer Setup file.
+  Your books stay with this copy. Books from a separate source ZIP stay in that
+  folder until you move them.
+- To remove it, close the Text2Audio window and use **Settings → Apps → Installed
+  apps → Text2Audio → Uninstall**. Choose **No** when asked to delete books to keep
+  them. The prompt shows their folder.
+
+## Installing from the source ZIP
+
+Use this route if the release has no Windows Setup file.
+
+### 1. Download
 
 1. Go to the project page: <https://github.com/mooja77/Text2Audio>
 2. Click the green **Code** button → **Download ZIP**
@@ -19,7 +43,7 @@ You'll end up with a folder called `Text2Audio-master` (or similar) containing
 
 ---
 
-## 2. Install (one time)
+### 2. Install (one time)
 
 Double-click **`Install Text2Audio.bat`**.
 
@@ -64,16 +88,10 @@ Text2Audio needs a real copy of **Python 3.10, 3.11 or 3.12** (3.12 recommended;
 
 If you see *"Python was not found; run without arguments to install from the Microsoft Store"*, that is only a Windows placeholder: Python is not installed yet. Do the steps above. The installer now checks for Python first and tells you if it is missing.
 
-### "Windows protected your PC" (SmartScreen)
+### Windows blocks a file
 
-Because these `.bat` files aren't signed by a big company, Windows may show a blue
-**"Windows protected your PC"** box. This is normal for small open-source tools.
-
-- Click **More info**, then **Run anyway** (see the picture below).
-- The `.bat` files are short, plain-text scripts — you're welcome to open them in
-  Notepad first and read exactly what they do.
-
-![How to get past the Windows SmartScreen prompt: click "More info", then "Run anyway"](assets/smartscreen.png)
+Keep Windows security on. Share the blocked file name and the installer log with
+support. Reinstalling the same package leaves its signature unchanged.
 
 ### If something needs admin permission
 
@@ -84,7 +102,7 @@ installer is safe to re-run — it skips anything that's already done.
 
 ---
 
-## 3. Run
+### 3. Run the source ZIP copy
 
 Double-click **`Text2Audio`** on your Desktop (or `Start Text2Audio.bat` in the
 folder).
@@ -163,7 +181,7 @@ with `.\.venv\Scripts\python.exe -m pip uninstall f5-tts`.
 
 ---
 
-## Uninstalling
+## Removing a source ZIP copy
 
 Text2Audio doesn't scatter files around your system. To remove it:
 

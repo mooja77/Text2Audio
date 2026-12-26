@@ -4,7 +4,7 @@ Use your browser's page search (`Ctrl+F` or `Cmd+F`) here, or open the searchabl
 
 ## Start in five steps
 
-1. Add `.txt`, Markdown, DOCX, EPUB or text-based PDF files. **Use safe example** is available in the Create tab.
+1. Add `.txt`, Markdown, DOCX, EPUB or text-based PDF files. **Try a sample book** is available in the Create tab.
 2. Check the detected chapters and their order.
 3. Choose and preview a narrator.
 4. Generate, leaving the Text2Audio process open.
@@ -28,7 +28,7 @@ Text2Audio remembers title, author, voice, speed and guide progress in local bro
 
 - **Browser did not open:** visit <http://127.0.0.1:8765> while Text2Audio is running.
 - **ffmpeg or espeak-ng missing:** rerun the installer, or install both and restart.
-- **Slow generation:** CPU works slowly; try the short safe example or an NVIDIA GPU.
+- **Slow generation:** start with **Try a sample book** to see how quickly your computer reads it.
 - **Wrong device selected:** set `T2A_DEVICE` to `cuda`, `mps`, or `cpu` before starting.
 - **Need to stop:** use **Cancel render**; completed books and prior remasters remain intact.
 - **Publishing:** use the quality report and chapter export in Library. Distribution
@@ -36,7 +36,7 @@ Text2Audio remembers title, author, voice, speed and guide progress in local bro
 - **"Unknown voice" when generating:** the chosen narrator is no longer available (for example a cloned voice was deleted). Pick another narrator and generate again; nothing was added to your library.
 - **Cloning asks me to confirm I have the right to clone a voice:** only clone your own voice, a voice whose owner has given you permission, or a public-domain recording. Cloning uses Chatterbox (MIT), so audiobooks made with a voice you have the right to use can be sold. Tick the box once; Text2Audio remembers it on this computer. Older books made with F5-TTS keep their "non-commercial" mark until you render them again with Chatterbox.
 - **Wrong pronunciation:** add a rule in the Pronounce tab, preview, and regenerate.
-- **Models are missing:** the Windows installer prepares the pinned voice models and English language package before first use. Run it again to repair missing or damaged files. Manual and pip installations need the preparation steps in the README. Once all required files are ready, Text2Audio uses them locally in offline mode.
+- **Voices are missing:** open Text2Audio Setup again to resume the voice download or repair damaged files. If you installed from a source ZIP or with pip, use the model preparation steps in the README. Once setup finishes, the voices work offline.
 
 ## First-run checklist
 
