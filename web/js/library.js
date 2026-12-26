@@ -1,5 +1,6 @@
 const Library = {
   async render() {
+    T2A.navigationVersion++;
     const el = document.getElementById("tab-library");
     el.innerHTML = `<h2>Library</h2><p class="subtitle">Your finished audiobooks.</p><div id="libwrap"></div>`;
     const wrap = document.getElementById("libwrap");
@@ -22,12 +23,18 @@ const Library = {
   },
 
   async detail(id) {
+    const version = ++T2A.navigationVersion;
     let item;
-    try { item = await T2A.api(`/api/library/${id}`); } catch (e) { T2A.toast("Not found"); return; }
-    this.showItem(item);
+    try { item = await T2A.api(`/api/library/${id}`); }
+    catch (e) {
+      if (version === T2A.navigationVersion) T2A.toast("Not found");
+      return;
+    }
+    if (version === T2A.navigationVersion) this.showItem(item);
   },
 
   showItem(item, focus = false) {
+    T2A.navigationVersion++;
     const id = item.id;
     const el = document.getElementById("tab-library");
     el.innerHTML = `<button class="backlink" id="back">← Library</button>
@@ -52,15 +59,23 @@ const Library = {
       title.focus();
     }
     document.getElementById("del").onclick = async () => {
+      const version = T2A.navigationVersion;
       if (!confirm("Delete this audiobook?")) return;
-      try { await T2A.api(`/api/library/${id}`, { method: "DELETE" }); T2A.toast("Deleted"); this.render(); }
+      try {
+        await T2A.api(`/api/library/${id}`, { method: "DELETE" });
+        T2A.toast("Deleted");
+        if (version === T2A.navigationVersion) this.render();
+      }
       catch (e) { T2A.toast("Delete failed: " + e.message); } };
     document.getElementById("retag").onclick = async () => {
+      const version = T2A.navigationVersion;
       const title = prompt("Title", item.title); if (title === null) return;
       const author = prompt("Author", item.author || ""); if (author === null) return;
       try { await T2A.api(`/api/library/${id}/retag`, { method: "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author }) });
-        T2A.toast("Updated"); this.detail(id); } catch (e) { T2A.toast("Update failed: " + e.message); } };
+        T2A.toast("Updated");
+        if (version === T2A.navigationVersion) this.detail(id);
+      } catch (e) { T2A.toast("Update failed: " + e.message); } };
     document.getElementById("quality").onclick = async () => {
       const wrap = document.getElementById("quality-report");
       try {
@@ -80,14 +95,20 @@ const Library = {
         location.href = `/api/library/${id}/export/acx-review`;
       };
       document.getElementById("remaster").onclick = async () => {
+        const version = T2A.navigationVersion;
         T2A.toast("Re-mastering…");
         try { await T2A.api(`/api/library/${id}/remaster`, { method: "POST",
           headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
-          T2A.toast("Re-mastered"); this.detail(id); } catch (e) { T2A.toast("Re-master failed: " + e.message); } };
+          T2A.toast("Re-mastered");
+          if (version === T2A.navigationVersion) this.detail(id);
+        } catch (e) { T2A.toast("Re-master failed: " + e.message); } };
       document.getElementById("purge").onclick = async () => {
+        const version = T2A.navigationVersion;
         if (!confirm("Delete the source WAVs? You won't be able to re-master without re-rendering.")) return;
         try { await T2A.api(`/api/library/${id}/purge-wav`, { method: "POST" });
-          T2A.toast("Source audio purged"); this.detail(id); } catch (e) { T2A.toast("Purge failed: " + e.message); } };
+          T2A.toast("Source audio purged");
+          if (version === T2A.navigationVersion) this.detail(id);
+        } catch (e) { T2A.toast("Purge failed: " + e.message); } };
     }
   },
 };

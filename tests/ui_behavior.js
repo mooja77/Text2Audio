@@ -62,6 +62,7 @@ const targets = [
 
 function createFixture(fetchImpl) {
   const elements = new Map(), streams = [], opened = [];
+  let start;
   const node = () => ({
     value: '', style: {}, dataset: {}, files: [], innerHTML: '', textContent: '',
     classList: { toggle() {}, add() {}, remove() {} },
@@ -76,7 +77,8 @@ function createFixture(fetchImpl) {
     querySelectorAll: () => [],
   };
   const ctx = vm.createContext({
-    window: { addEventListener() {} }, document: doc, fetch: fetchImpl,
+    window: { addEventListener(event, handler) { if (event === 'DOMContentLoaded') start = handler; } },
+    document: doc, fetch: fetchImpl,
     localStorage: { setItem() {}, removeItem() {} }, location: {},
     EventSource: class {
       constructor(url) { this.url = url; streams.push(this); }
@@ -96,8 +98,36 @@ function createFixture(fetchImpl) {
   T2A.refreshHealth = () => {};
   T2A.toast = T2A.alert = () => {};
   T2A.api = () => new Promise(() => {}); // Leave chapter reading in flight.
+  doc.querySelector = selector => selector === '.tabs' ? get('tabs') : null;
+  start(); // Wire the entry points, leaving the startup health request pending.
   Create.bind();
   return { get, doc, T2A, Create, Library, streams, opened };
+}
+
+async function librarySelectionBehavior(useFinishedButton) {
+  const f = createFixture();
+  const first = f.get('first-card');
+  const second = f.get('second-card');
+  first.dataset.id = 'first';
+  second.dataset.id = 'second';
+  f.get('libwrap').querySelectorAll = () => [first, second];
+  const heading = f.get('player-heading');
+  heading.focus = () => { f.doc.activeElement = heading; };
+  f.get('playerwrap').querySelector = () => heading;
+  const replies = new Map();
+  f.T2A.api = path => path === '/api/library'
+    ? Promise.resolve([{ id: 'first', chapters: [] }, { id: 'second', chapters: [] }])
+    : new Promise(resolve => replies.set(path, resolve));
+  await f.Library.render();
+  const older = first.onclick();
+  if (useFinishedButton) f.T2A.showReadyAudiobook('second');
+  const newer = useFinishedButton ? f.get('open-audiobook').onclick() : second.onclick();
+  replies.get('/api/library/second')({ id: 'second' });
+  await newer;
+  replies.get('/api/library/first')({ id: 'first' });
+  await older;
+  assert.deepStrictEqual(f.opened, ['second']);
+  if (useFinishedButton) assert.equal(f.get('audiobook-ready').hidden, true);
 }
 
 async function exampleBehavior() {
@@ -236,5 +266,12 @@ async function completionBehavior() {
   }
   await exampleBehavior();
   await completionBehavior();
+  const selectionResults = await Promise.allSettled([
+    librarySelectionBehavior(true), librarySelectionBehavior(false),
+  ]);
+  const failures = selectionResults.flatMap((result, index) => result.status === 'rejected'
+    ? [new Error(['Finished-book button', 'Two Library clicks'][index], { cause: result.reason })]
+    : []);
+  if (failures.length) throw new AggregateError(failures, 'Library selection');
   console.log('ui behaviour ok');
-})().catch(err => { console.error(err && err.stack || err); process.exit(1); });
+})().catch(err => { console.error(err); process.exit(1); });

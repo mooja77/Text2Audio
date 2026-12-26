@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Payload,
     [Parameter(Mandatory)][string]$Output,
-    [Parameter(Mandatory)][ValidatePattern('^cpython-\d+$')][string]$CacheTag
+    [Parameter(Mandatory)][ValidatePattern('^cpython-\d+$')][string]$CacheTag,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}$')][string]$CacheMagic
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($Payload).TrimEnd('\')
@@ -16,6 +17,9 @@ function Format-Path($Item) {
 }
 
 @(
+    for ($index = 0; $index -lt 4; $index++) {
+        '!define PYTHON_MAGIC_{0} 0x{1}' -f $index, $CacheMagic.Substring(2 * $index, 2)
+    }
     '!macro CheckPayloadDirectories'
     $directories | ForEach-Object { '  !insertmacro CheckDirectory "{0}"' -f (Format-Path $_) }
     '!macroend'
@@ -30,7 +34,7 @@ function Format-Path($Item) {
             foreach ($source in $_.Group) {
                 $name = $source.BaseName.Replace('$', '$$')
                 foreach ($optimization in '', '.opt-1', '.opt-2') {
-                    '    !insertmacro RemoveFile "{0}\{1}.{2}{3}.pyc"' -f $cache, $name, $CacheTag, $optimization
+                    '    !insertmacro RemoveBytecodeFile "{0}\{1}.{2}{3}.pyc"' -f $cache, $name, $CacheTag, $optimization
                 }
             }
             '  !insertmacro EndBytecodeDirectory "{0}"' -f $cache

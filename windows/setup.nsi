@@ -69,6 +69,11 @@ UninstPage instfiles
   ${EndIf}
 !macroend
 
+!macro RemoveBytecodeFile File
+  StrCpy $0 "${File}"
+  Call un.RemoveMatchingBytecode
+!macroend
+
 !macro Ownership Prefix
 Function ${Prefix}CheckOwnership
   System::Call 'kernel32::GetFullPathNameW(w "$INSTDIR", i ${NSIS_MAX_STRLEN}, w .r0, p 0) i.r1'
@@ -182,6 +187,36 @@ Section
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
   ${EndIf}
 SectionEnd
+
+Function un.RemoveMatchingBytecode
+  ; A matching name is insufficient. Check the bundled Python's four magic bytes.
+  System::Call 'kernel32::GetFileAttributesW(w r0) i.r1'
+  ${If} $1 = -1
+    Return
+  ${EndIf}
+  IntOp $1 $1 & 0x410
+  ${If} $1 <> 0
+    Return
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$0" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  FileReadByte $1 $2
+  FileReadByte $1 $3
+  FileReadByte $1 $4
+  FileReadByte $1 $5
+  FileClose $1
+  ${IfNot} ${Errors}
+  ${AndIf} $2 = ${PYTHON_MAGIC_0}
+  ${AndIf} $3 = ${PYTHON_MAGIC_1}
+  ${AndIf} $4 = ${PYTHON_MAGIC_2}
+  ${AndIf} $5 = ${PYTHON_MAGIC_3}
+    !insertmacro RemoveFile "$0"
+  ${EndIf}
+  ClearErrors
+FunctionEnd
 
 Function un.RemoveProgramFiles
   SetOutPath "$TEMP"

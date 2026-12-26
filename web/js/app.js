@@ -85,7 +85,7 @@ const T2A = {
     t.textContent = msg; t.classList.add("show");
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
   },
-  tabVersion: 0,
+  navigationVersion: 0,
   readyBook: null,
   openingBook: null,
 
@@ -101,7 +101,7 @@ const T2A = {
   async openReadyAudiobook() {
     const id = this.readyBook;
     if (!id || this.openingBook === id) return;
-    const version = this.tabVersion;
+    const version = ++this.navigationVersion;
     const focused = document.activeElement;
     this.openingBook = id;
     const button = document.getElementById("open-audiobook");
@@ -112,7 +112,7 @@ const T2A = {
     try {
       const item = await this.api("/api/library/" + encodeURIComponent(id));
       if (this.readyBook !== id) return;
-      if (this.tabVersion !== version || document.activeElement !== focused) {
+      if (this.navigationVersion !== version || document.activeElement !== focused) {
         this.showReadyAudiobook(id);
         return;
       }
@@ -120,7 +120,10 @@ const T2A = {
       this.readyBook = null;
       document.getElementById("audiobook-ready").hidden = true;
     } catch {
-      if (this.readyBook === id) message.textContent = "Couldn’t open this audiobook. Try again from Library.";
+      if (this.readyBook === id) {
+        if (this.navigationVersion === version) message.textContent = "Couldn’t open this audiobook. Try again from Library.";
+        else this.showReadyAudiobook(id);
+      }
     } finally {
       if (this.openingBook === id) this.openingBook = null;
       if (this.readyBook === id) {
@@ -131,7 +134,7 @@ const T2A = {
   },
 
   showTab(name, item = null) {
-    this.tabVersion++;
+    this.navigationVersion++;
     document.querySelectorAll(".tab").forEach(b => {
       const active = b.dataset.tab === name;
       b.classList.toggle("active", active); b.setAttribute("aria-selected", String(active));

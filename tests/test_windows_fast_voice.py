@@ -115,7 +115,8 @@ def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
     book = library / "abcdef0123"
     book.mkdir(parents=True)
     (book / "manifest.json").write_text(
-        '{"id":"abcdef0123","wavFiles":["wav/chapter_001.wav","../legacy.m4b"]}')
+        '{"id":"abcdef0123","coverFile":"cover.jpg",'
+        '"wavFiles":["wav/chapter_001.wav","../legacy.m4b"]}')
     wav = book / "wav"
     wav.mkdir()
     (wav / "chapter_001.wav").write_bytes(b"finished chapter")
@@ -136,6 +137,37 @@ def test_removing_books_leaves_unrelated_files_and_legacy_books(tmp_path):
     assert (wav / "chapter_002.wav").read_bytes() == b"unrelated recording"
     assert extra.read_bytes() == b"keep me"
     assert legacy.read_bytes() == b"older book"
+
+
+def test_removing_books_preserves_covers_the_manifest_does_not_claim(tmp_path):
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "windows" / "windows_app.py"
+    spec = importlib.util.spec_from_file_location("windows_app", source)
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    covers = []
+    for book_id, extra in (
+        ("abcde00001", {}),
+        ("abcde00002", {"coverFile": None}),
+        ("abcde00003", {"coverFile": "other.jpg"}),
+    ):
+        book = tmp_path / book_id
+        book.mkdir()
+        (book / "manifest.json").write_text(json.dumps({"id": book_id, **extra}), encoding="utf-8")
+        (book / "book.m4b").write_bytes(b"finished")
+        cover = book / "cover.jpg"
+        cover.write_bytes(b"personal cover")
+        covers.append(cover)
+
+    installer.remove_books(tmp_path)
+
+    for cover in covers:
+        assert cover.read_bytes() == b"personal cover"
+        assert not (cover.parent / "book.m4b").exists()
+        assert not (cover.parent / "manifest.json").exists()
 
 
 def test_windows_setup_stages_copyleft_and_voice_notices():
@@ -264,13 +296,15 @@ def test_removal_manifest_lists_only_bytecode_for_shipped_python_sources(tmp_pat
     output = tmp_path / "payload.nsh"
     subprocess.run(
         [powershell, "-NoProfile", "-File", str(script), "-Payload", str(payload),
-         "-Output", str(output), "-CacheTag", "cpython-313"],
+         "-Output", str(output), "-CacheTag", "cpython-313", "-CacheMagic", "01020304"],
         check=True, capture_output=True, text=True,
     )
     manifest = output.read_text(encoding="utf-8-sig")
+    for index in range(4):
+        assert f"!define PYTHON_MAGIC_{index} 0x0{index + 1}" in manifest
     cache_cleanup = manifest.split("!macro RemoveBytecode\n", 1)[1].split("!macroend", 1)[0]
     for suffix in ("cpython-313.pyc", "cpython-313.opt-1.pyc", "cpython-313.opt-2.pyc"):
-        assert f"shipped.{suffix}" in cache_cleanup
+        assert f'!insertmacro RemoveBytecodeFile "$INSTDIR\\app\\backend\\__pycache__\\shipped.{suffix}"' in cache_cleanup
         assert f"package.{suffix}" in cache_cleanup
     assert "unrelated" not in cache_cleanup
     assert "settings.json" not in cache_cleanup
