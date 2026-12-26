@@ -186,6 +186,8 @@ def test_windows_setup_uses_the_system_mp3_encoder(monkeypatch, tmp_path):
     def fake_ffmpeg(args):
         assert args[args.index("-c:a") + 1] == "mp3_mf"
         assert args[args.index("-b:a") + 1] == "192k"
+        assert args[args.index("-ac") + 1] == "2"
+        assert args[args.index("-write_xing") + 1] == "0"
         Path(args[-1]).write_bytes(b"fixture")
 
     monkeypatch.setenv("T2A_WINDOWS_SETUP", "1")

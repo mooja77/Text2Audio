@@ -88,10 +88,14 @@ def build_chapter_export(library, id: str, profile: str) -> str:
                 else:
                     name = f"{index:03d}_{safe_title}.mp3"
                     output = os.path.join(temp_dir, name)
-                    encoder = "mp3_mf" if os.environ.get("T2A_WINDOWS_SETUP") == "1" else "libmp3lame"
-                    _run(["ffmpeg", "-y", "-i", source, "-af",
-                          "loudnorm=I=-20:TP=-3:LRA=11,aresample=44100",
-                          "-ac", "1", "-c:a", encoder, "-b:a", "192k", output])
+                    filters = "loudnorm=I=-20:TP=-3:LRA=11,aresample=44100"
+                    encoder = ["-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k"]
+                    if os.environ.get("T2A_WINDOWS_SETUP") == "1":
+                        # The Windows encoder tops out at 128 kbps in mono.
+                        # Use stereo for 192 kbps and omit its inaccurate Xing frame count.
+                        filters = "aformat=channel_layouts=stereo," + filters
+                        encoder = ["-ac", "2", "-c:a", "mp3_mf", "-b:a", "192k", "-write_xing", "0"]
+                    _run(["ffmpeg", "-y", "-i", source, "-af", filters, *encoder, output])
                     exported.append((output, name))
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for source, name in exported:
