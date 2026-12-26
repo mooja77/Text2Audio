@@ -61,7 +61,7 @@ UninstPage instfiles
 !macro BeginBytecodeDirectory Directory
   System::Call 'kernel32::GetFileAttributesW(w "${Directory}") i.r1'
   IntOp $1 $1 & 0x410
-  ${If} $1 == 0x10
+  ${If} $1 = 0x10
 !macroend
 
 !macro EndBytecodeDirectory Directory

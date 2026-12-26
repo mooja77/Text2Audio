@@ -225,6 +225,15 @@ def test_quality_checks_only_the_audio_when_a_book_has_cover_art(monkeypatch):
     assert result["peakDb"] == -4.0
 
 
+def test_bytecode_cleanup_compares_folder_attributes_as_numbers():
+    from pathlib import Path
+
+    setup = (Path(__file__).resolve().parents[1] / "windows" / "setup.nsi").read_text(encoding="utf-8")
+    guard = setup.split("!macro BeginBytecodeDirectory", 1)[1].split("!macroend", 1)[0]
+    assert "IntOp $1 $1 & 0x410" in guard
+    assert "${If} $1 = 0x10" in guard
+
+
 def test_setup_does_not_write_python_bytecode():
     from pathlib import Path
 
