@@ -96,6 +96,7 @@ def test_windows_setup_leaves_legacy_shortcut_and_removes_only_owned_files():
     assert '$DESKTOP\\Text2Audio.lnk' not in setup
     assert "RMDir /r" not in setup
     assert '$1 <> 0x10' in setup
+    assert "GetFullPathNameW" in setup
     assert 'CheckOwnership' in setup
     assert '!insertmacro RemovePayload' in setup
 
