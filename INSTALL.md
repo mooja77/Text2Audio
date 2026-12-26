@@ -6,7 +6,33 @@ no command-line knowledge needed. If you're comfortable with a terminal, the
 
 ---
 
-## 1. Download
+## Windows Setup
+
+Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and double-click
+**Text2Audio-Setup.exe** after downloading it. The fast voices start with about 100 MB
+of voice files. Setup shows download progress. This installer includes the fast voices
+for your processor. Studio and voice cloning are available through the source ZIP route.
+
+Open **Text2Audio (Windows)** from Start. Choose **Try a sample book**, pick a
+voice, and choose **Generate**. Open **Library** to play the result.
+
+- If setup stops during a voice download, open the same Setup file again to continue.
+- If Windows blocks Setup or a file it uses, leave the security setting on. For a
+  setup failure, share the error and the path to the setup log with support.
+- To update this copy, close the Text2Audio window and open the newer Setup file.
+  Your books stay with this copy. Books from a separate source ZIP stay in that
+  folder. Open your old **Text2Audio** desktop shortcut to find them, or open the
+  **library** folder beside your old **Start Text2Audio.bat**.
+- To remove it, close the Text2Audio window and use **Settings → Apps → Installed
+  apps → Text2Audio → Uninstall**. Choose **No** when asked to delete books to keep
+  them. The prompt shows their folder. Your saved voices, settings and logs also
+  stay in the Text2Audio-Windows folder, along with any other files you put there.
+
+## Installing from the source ZIP
+
+Use this route if the release has no Windows Setup file.
+
+### 1. Download
 
 1. Go to the project page: <https://github.com/mooja77/Text2Audio>
 2. Click the green **Code** button → **Download ZIP**
@@ -19,7 +45,7 @@ You'll end up with a folder called `Text2Audio-master` (or similar) containing
 
 ---
 
-## 2. Install (one time)
+### 2. Install (one time)
 
 Double-click **`Install Text2Audio.bat`**.
 
@@ -28,7 +54,7 @@ A black window opens and walks through the setup automatically:
 - Checks that Python 3.10-3.12 is installed (it tries to fetch it with winget if not, and tells you what to do if that fails).
 - Creates a private workspace for the app (a `.venv` folder) so it doesn't touch the
   rest of your system.
-- Checks your **NVIDIA graphics card**, then checks CUDA and free GPU memory again
+- Checks your **NVIDIA graphics card**, then checks CUDA and the card's memory again
   after the dependencies are installed. It saves the result without replacing your
   other settings. If the Studio voice cannot use the GPU, the fast Kokoro voices
   still work on your processor.
@@ -36,7 +62,7 @@ A black window opens and walks through the setup automatically:
   build the audiobook file and help pronounce words).
 - Downloads and verifies the pinned models, with the current file, MB and percentage
   shown as it works. All 15 English Kokoro voices are included. Chatterbox is added
-  when the hardware check finds a usable GPU with enough free memory.
+  when the hardware check finds an NVIDIA card with 6 GB of memory or more.
 - Installs and checks the English language package, then verifies offline readiness.
 - Adds a **Text2Audio** shortcut to your Desktop after setup succeeds.
 
@@ -64,16 +90,10 @@ Text2Audio needs a real copy of **Python 3.10, 3.11 or 3.12** (3.12 recommended;
 
 If you see *"Python was not found; run without arguments to install from the Microsoft Store"*, that is only a Windows placeholder: Python is not installed yet. Do the steps above. The installer now checks for Python first and tells you if it is missing.
 
-### "Windows protected your PC" (SmartScreen)
+### Windows blocks a file
 
-Because these `.bat` files aren't signed by a big company, Windows may show a blue
-**"Windows protected your PC"** box. This is normal for small open-source tools.
-
-- Click **More info**, then **Run anyway** (see the picture below).
-- The `.bat` files are short, plain-text scripts — you're welcome to open them in
-  Notepad first and read exactly what they do.
-
-![How to get past the Windows SmartScreen prompt: click "More info", then "Run anyway"](assets/smartscreen.png)
+Keep Windows security on. Share the blocked file name and the installer log with
+support. Reinstalling the same package leaves its signature unchanged.
 
 ### If something needs admin permission
 
@@ -84,7 +104,7 @@ installer is safe to re-run — it skips anything that's already done.
 
 ---
 
-## 3. Run
+### 3. Run the source ZIP copy
 
 Double-click **`Text2Audio`** on your Desktop (or `Start Text2Audio.bat` in the
 folder).
@@ -129,9 +149,9 @@ Nothing is uploaded anywhere — your text and audio never leave your computer.
 The installer sets up both voice engines:
 
 - **Studio Narrator** (Chatterbox by Resemble AI). This is the best-sounding voice and
-  the default when the hardware check finds usable NVIDIA CUDA and enough free GPU
-  memory. The current policy requires at least 5 GB free, based on the recorded
-  Chatterbox benchmark and a safety margin. It is much slower than the fast
+  the default when the hardware check finds an NVIDIA CUDA card with 6 GB of memory
+  or more. Chatterbox peaked at 4.5 GB in our tests, so close games and other programs
+  that use the graphics card before using it. It is much slower than the fast
   voices: on our test PC a book took about one and a half times as long to make as it
   lasts (a 10-hour book takes about 15 hours).
 - **Fast voices** (Kokoro). Fifteen British and American voices that work on any PC.
@@ -163,7 +183,7 @@ with `.\.venv\Scripts\python.exe -m pip uninstall f5-tts`.
 
 ---
 
-## Uninstalling
+## Removing a source ZIP copy
 
 Text2Audio doesn't scatter files around your system. To remove it:
 

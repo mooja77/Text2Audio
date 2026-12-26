@@ -55,6 +55,9 @@ def chunk_cache_key(voice_id, speed, text) -> dict:
     same voice id."""
     engine = engine_for(voice_id)
     if engine == "kokoro":
+        if os.environ.get("T2A_FAST_ENGINE") == "onnx":
+            return {"version": 1, "engine": "kokoro-onnx", "voice": voice_id,
+                    "speed": float(speed), "text": text}
         return {"version": 1, "voice": voice_id, "speed": float(speed), "text": text}
     return {"version": 2, "engine": engine, "voice": voice_id, "speed": float(speed),
             "text": text}
@@ -98,6 +101,31 @@ def _chapter_meta(chapter_wavs):
         meta.append({"title": title, "startMs": start, "endMs": start + dur})
         start += dur
     return meta
+
+
+def _convert_cover(source, destination):
+    if os.environ.get("T2A_WINDOWS_SETUP") == "1":
+        with open(source, "rb") as cover:
+            png = cover.read(8) == b"\x89PNG\r\n\x1a\n"
+        if png:
+            # PNG uses the Windows inbox image decoder. The small FFmpeg build
+            # can handle JPEG and WebP without an external compression library.
+            command = (
+                "$ErrorActionPreference = 'Stop'; "
+                "Add-Type -AssemblyName System.Drawing; "
+                "$cover = [Drawing.Image]::FromFile($env:T2A_COVER_INPUT); "
+                "try { $cover.Save($env:T2A_COVER_OUTPUT, [Drawing.Imaging.ImageFormat]::Jpeg) } "
+                "finally { $cover.Dispose() }"
+            )
+            subprocess.run(
+                [os.path.join(os.environ["SystemRoot"], "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+                 "-NoProfile", "-NonInteractive", "-Command", command],
+                env={**os.environ, "T2A_COVER_INPUT": source, "T2A_COVER_OUTPUT": destination},
+                check=True, capture_output=True, text=True,
+            )
+            return
+    subprocess.run(["ffmpeg", "-y", "-i", source, "-frames:v", "1", destination],
+                   check=True, capture_output=True, text=True)
 
 
 def render_audiobook(*, book_text, voice, speed, title, author, cover_path,
@@ -183,8 +211,7 @@ def _render_into(workdir, chapters, *, voice, speed, title, author, cover_path,
     cover_dest = None
     if cover_path:
         cover_dest = os.path.join(workdir, "cover.jpg")
-        subprocess.run(["ffmpeg", "-y", "-i", cover_path, "-frames:v", "1", cover_dest],
-                       check=True, capture_output=True, text=True)
+        _convert_cover(cover_path, cover_dest)
         if os.path.abspath(cover_path) != os.path.abspath(cover_dest):
             try:
                 os.remove(cover_path)

@@ -17,7 +17,7 @@ def inspect_audio(path: str) -> dict:
     payload = json.loads(probe.stdout)
     audio = next((s for s in payload.get("streams", []) if s.get("codec_type") == "audio"), {})
     measured = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
+        ["ffmpeg", "-hide_banner", "-i", path, "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"],
         capture_output=True, text=True)
     text = measured.stderr
 
@@ -88,9 +88,19 @@ def build_chapter_export(library, id: str, profile: str) -> str:
                 else:
                     name = f"{index:03d}_{safe_title}.mp3"
                     output = os.path.join(temp_dir, name)
-                    _run(["ffmpeg", "-y", "-i", source, "-af",
-                          "loudnorm=I=-20:TP=-3:LRA=11,aresample=44100",
-                          "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", output])
+                    filters = "loudnorm=I=-20:TP=-3:LRA=11,aresample=44100"
+                    if os.environ.get("T2A_WINDOWS_SETUP") == "1":
+                        # The Windows encoder needs stable PCM blocks to keep
+                        # the end of the chapter. Use stereo for 192 kbps.
+                        normalized = os.path.join(temp_dir, "normalized.wav")
+                        stereo_filters = "aformat=channel_layouts=stereo," + filters
+                        _run(["ffmpeg", "-y", "-i", source, "-af", stereo_filters,
+                              "-ac", "2", "-c:a", "pcm_s16le", normalized])
+                        _run(["ffmpeg", "-y", "-i", normalized, "-c:a", "mp3_mf",
+                              "-b:a", "192k", "-write_xing", "0", output])
+                    else:
+                        _run(["ffmpeg", "-y", "-i", source, "-af", filters,
+                              "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", output])
                     exported.append((output, name))
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 for source, name in exported:

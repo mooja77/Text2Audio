@@ -49,10 +49,11 @@ def _repo_ok(root, repo) -> bool:
     return md.repo_ready(root, repo)
 
 
-def models_cached(env=None, repos=KOKORO_REPOS) -> bool:
+def models_cached(env=None, repos=None) -> bool:
     """True only if every repo is fully present and verified in its pinned snapshot
     (and, for Kokoro, the correct language model is installed)."""
     env = os.environ if env is None else env
+    repos = md.fast_voice_repos(env) if repos is None else repos
     if KOKORO_REPO in repos and not md.language_ready():
         return False
     root = md.hub_cache(env)
@@ -66,12 +67,13 @@ def voice_cached(voice: str, env=None) -> bool:
     return spec is not None and md.is_valid(md.local_path(md.hub_cache(env), KOKORO_REPO, rel), spec)
 
 
-def configure_at_startup(env=None, repos=KOKORO_REPOS) -> dict:
+def configure_at_startup(env=None, repos=None) -> dict:
     """Go offline if the pinned models are fully ready; otherwise stay online.
 
     Returns the variables it set (empty when left online)."""
     global _forced
     env = os.environ if env is None else env
+    repos = md.fast_voice_repos(env) if repos is None else repos
     if any(env.get(name) for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")):
         return {}  # the user chose an offline setting themselves; leave it alone
     if not repos or not models_cached(env, repos):

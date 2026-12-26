@@ -115,7 +115,7 @@ Kokoro is kept as the light, fast engine for PCs without an NVIDIA graphics card
 - espeak-ng @`a6ad07d4d7b58194ae671809bf194bc0ce967af9`: COPYING is "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007". The README says "eSpeak NG Text-to-Speech is released under the GPL version 3 or later license."
 - `espeakng-loader` 0.2.4: repo LICENSE @0ddc87a is "MIT License / Copyright (c) 2025 thewh1teagle". **The Windows wheel bundles the GPL binary.** We listed the contents of `espeakng_loader-0.2.4-py3-none-win_amd64.whl` without running it: `espeakng_loader/espeak-ng.dll` (419,328 bytes) plus `espeak-ng-data`, with **no LICENSE or COPYING file in the wheel**. PyPI metadata has an empty licence field.
 - `phonemizer-fork` 3.3.2: PyPI classifier `GNU General Public License v3 or later (GPLv3+)`.
-- **Verdict: ALLOWED-WITH-CONDITIONS.** Today Text2Audio redistributes none of these. The installer runs `winget install eSpeak-NG.eSpeak-NG`, and pip pulls in `espeakng-loader` and `phonemizer-fork` on the user's machine. That is fine. **Condition:** if Text2Audio ever ships a frozen or bundled build (PyInstaller, zipped venv, MSI) containing `espeak-ng.dll`, espeak-ng data or `phonemizer-fork`, that bundle must be distributed under GPL-3.0 terms, with the GPL text and the corresponding source (or a written offer). Text2Audio's MIT code is GPL-compatible, so this is possible, but it must be done deliberately.
+- **Windows distribution.** The source ZIP installs these on the user's machine. Windows Setup bundles the loader, eSpeak DLL and phonemizer fork. The combined Python app uses GPL-3.0-or-later terms. The package carries the GPL and the source references in [Windows notices](../windows/notices/SOURCE-AND-NOTICES.txt). Distribute the complete corresponding source with the binary release.
 
 ## 7. Piper
 
@@ -142,11 +142,11 @@ Kokoro is kept as the light, fast engine for PCs without an NVIDIA graphics card
 
 - fastapi 0.162.0: `license_expression: MIT`. ALLOWED.
 - uvicorn 0.54.0: `BSD-3-Clause`. ALLOWED.
-- soundfile 0.14.0: "BSD 3-Clause License". Its README says libsndfile "is a free, cross-platform, open-source (LGPL) library" and that the Windows wheels ship "own copy of libsndfile in the wheel". ALLOWED-WITH-CONDITIONS: libsndfile is loaded dynamically, which is LGPL-compliant. If Text2Audio ever bundles it, include the LGPL text and keep it replaceable.
+- soundfile 0.14.0: "BSD 3-Clause License". Its README says libsndfile "is a free, cross-platform, open-source (LGPL) library" and that the Windows wheels ship "own copy of libsndfile in the wheel". ALLOWED-WITH-CONDITIONS: libsndfile is loaded dynamically, which is LGPL-compliant. Windows Setup bundles this DLL. Keep it replaceable and provide the matching linked dependency sources.
 - numpy 1.26.4 (Chatterbox requires numpy < 2 on Python < 3.13): classifier "BSD License". ALLOWED.
 - python-multipart 0.0.33: `Apache-2.0`. ALLOWED.
 - aiofiles 25.1.0: `Apache-2.0`. ALLOWED.
-- num2words 0.5.14: "LGPL" (classifier "GNU Library or Lesser General Public License (LGPL)"). ALLOWED-WITH-CONDITIONS: use it unmodified as an imported library. If it is ever bundled, include the LGPL text.
+- num2words 0.5.14: "LGPL" (classifier "GNU Library or Lesser General Public License (LGPL)"). ALLOWED-WITH-CONDITIONS: use it unmodified as an imported library. Windows Setup bundles it and includes the LGPL text and source link.
 - pypdf 6.21.4: `BSD-3-Clause`. ALLOWED.
 - gradio 6.8.0 (pinned by `chatterbox-tts`): `Apache-2.0`. ALLOWED.
 - torch 2.6.0 (pinned by `chatterbox-tts`): `BSD-3-Clause`. torchaudio 2.6.0: classifier "BSD License". ALLOWED.

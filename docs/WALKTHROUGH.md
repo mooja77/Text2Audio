@@ -2,7 +2,7 @@
 
 Watch the [captioned current-interface walkthrough](../web/help/text2audio-walkthrough.mp4), or follow the matching steps:
 
-1. On **Create**, add `.txt`/Markdown or choose **Use safe example**.
+1. On **Create**, add `.txt`/Markdown or choose **Try a sample book**.
 2. Check the detected chapter names and order.
 3. Pick a narrator and use **Preview**.
 4. Select **Generate Audiobook**. If the browser refreshes, it reconnects to the active job while the app stays running.

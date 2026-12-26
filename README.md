@@ -27,15 +27,15 @@ commercial use, so you may sell the audiobooks you make.
 
 ## 🚀 Quick start (no terminal needed — Windows)
 
-Don't want to touch a command line? On Windows you can be up and running in three steps:
+1. Open [Downloads](https://github.com/mooja77/Text2Audio/releases/latest) and choose **Text2Audio-Setup.exe** under **Assets** if it is listed.
+2. Double-click **Text2Audio-Setup.exe**, then wait for the voices to finish downloading. Setup includes Python and works with a standard Windows x64 account.
+3. Open **Text2Audio (Windows)** from Start. Choose **Try a sample book** to try your first audiobook. Keep the Text2Audio window open while you use it.
 
-1. **[Download the project as a ZIP](https://github.com/mooja77/Text2Audio/archive/refs/heads/master.zip)** and unzip it somewhere you want to keep the app.
-2. Double-click **`Install Text2Audio.bat`**. It finds a supported Python (3.10–3.12), tries winget if Python is missing, and explains manual installation if needed. It installs the dependencies, audio tools, pinned voice models and English language package. Wait for **Done!**; the models are prepared during installation.
-3. Double-click **`Start Text2Audio`** (the installer also adds a shortcut to your Desktop). Your browser opens the Studio — start making audiobooks. Keep the little black window open while you use the app; closing it stops Text2Audio.
+If the release only lists a ZIP, follow the [source ZIP instructions](INSTALL.md#installing-from-the-source-zip).
 
 Inside Studio, the optional five-step beginner guide is resumable and dismissible:
 
-1. Add `.txt`/Markdown or choose **Use safe example**.
+1. Add `.txt`/Markdown or choose **Try a sample book**.
 2. Check the detected chapters.
 3. Choose and preview a narrator.
 4. Generate the audiobook.
@@ -50,11 +50,7 @@ plus its local manifest is the durable first useful result.
 - **[Ask for help](https://github.com/mooja77/Text2Audio/issues/new?template=bug_report.yml)**
 - **[Request a feature](https://github.com/mooja77/Text2Audio/issues/new?template=feature_request.yml)**
 
-> The installer shows the current model file, downloaded MB and percentage. A stopped download can resume when you run the installer again. Verified files and your existing settings are kept. Setup checks offline readiness before creating the Desktop shortcut.
->
-> ⚠️ Windows may show a blue **"Windows protected your PC"** SmartScreen box on the `.bat` files — click **More info → Run anyway** (see below). The scripts are plain text you can open and read first. A full walkthrough, voice-cloning setup, and troubleshooting live in **[INSTALL.md](INSTALL.md)**.
-
-![Getting past the Windows SmartScreen prompt: click "More info", then "Run anyway"](assets/smartscreen.png)
+If a download stops, open Setup again to continue. For help with Windows security messages, updates or removing the app, see the [Windows guide](INSTALL.md).
 
 ### Install with pip (any OS, for technical users)
 
@@ -82,7 +78,7 @@ speed — a CUDA build of PyTorch (`pip` pulls the CPU build by default). See
   **pronunciation dictionary** fixes tricky names.
 - 🎙️ **Studio narrator voice** — Chatterbox (Resemble AI, MIT), the best open-source
   model in our November 2026 bake-off, is available when the hardware check finds
-  usable NVIDIA CUDA and enough free GPU memory. Kokoro's 15 voices stay as the fast option for any PC.
+  an NVIDIA CUDA card with 6 GB of memory or more. Kokoro's 15 voices stay as the fast option for any PC.
 - 🎤 **Voice cloning** — upload ~10–30 s of speech and narrate in that voice, via
   Chatterbox (runs in an isolated worker). The code and weights are MIT, so cloned
   audiobooks can be sold. The app asks you once to confirm you have the right to
@@ -108,8 +104,8 @@ speed — a CUDA build of PyTorch (`pip` pulls the CPU build by default). See
 - Windows (developed/tested on Windows 11), Linux, or macOS. Text2Audio automatically
   selects NVIDIA CUDA, Apple MPS, or CPU. Set `T2A_DEVICE` to `cuda`, `mps`, or
   `cpu` to override detection.
-- **For the studio voice and cloning:** an NVIDIA graphics card with about 5 GB of
-  free memory (Chatterbox peaked at 4.5 GB in our tests), plus about 3.5 GB of disk
+- **For the studio voice and cloning:** an NVIDIA graphics card with 6 GB of memory
+  or more (Chatterbox peaked at 4.5 GB in our tests), plus about 3.5 GB of disk
   for the model. See the release notes for
   the speed we measured; Chatterbox is far slower than Kokoro, and on a CPU it is
   too slow for whole books.

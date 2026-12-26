@@ -17,7 +17,7 @@ const Create = {
           <div class="label">Source files</div>
           <div class="dropzone" id="dz" role="button" tabindex="0" aria-label="Add manuscript files: press Enter to browse, or drop files here">Drop manuscript files here, or click to browse
             <input type="file" id="fi" multiple accept=".md,.txt,.docx,.epub,.pdf" aria-label="Manuscript files" hidden></div>
-          <button class="btn example" id="use-example" type="button">Use safe example</button>
+          <button class="btn example" id="use-example" type="button">Try a sample book</button>
           <div class="filelist" id="fl"></div>
         </div>
         <div class="panel">
@@ -131,7 +131,7 @@ const Create = {
       this.saveSettings();
       Onboarding.advanceTo(1);
       T2A.toast("Safe example loaded");
-    } catch { T2A.toast("Could not load the safe example"); }
+    } catch { T2A.toast("The sample book could not open. Try again or add your own text."); }
   },
 
   addFiles(fileList) {
@@ -239,7 +239,11 @@ const Create = {
       let res;
       if (cover) {
         const form = new FormData();
-        Object.entries(body).forEach(([key, value]) => form.append(key, value));
+        Object.entries(body).forEach(([key, value]) => {
+          // Sent as a file: a form field this size is refused over 1 MB.
+          if (key === "bookText") form.append("bookFile", new Blob([value], { type: "text/plain" }), "book.txt");
+          else form.append(key, value);
+        });
         form.append("cover", cover);
         res = await T2A.api("/api/render-upload", { method: "POST", body: form });
       } else {

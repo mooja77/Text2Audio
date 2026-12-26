@@ -1,4 +1,5 @@
 """First-run checklist and plain-language error messages (no raw stack text)."""
+import os
 import re
 import shutil
 
@@ -8,6 +9,8 @@ GENERIC_ERROR = ("Something went wrong. Please try again. If it keeps happening,
 
 _FRIENDLY = [
     (r"no space left|disk full", "Your disk is full. Free up some space and try again."),
+    (r"application control policy|winerror (577|1260|4551)",
+     "Windows blocked a file the app needs. Keep Windows security on and share the error with Text2Audio support."),
     (r"en_core_web_sm|language model|model files are missing",
      "A voice model or the English language package is missing or damaged. Double-click "
      "Install Text2Audio.bat to repair it. It is safe to run again."),
@@ -30,6 +33,8 @@ def friendly_error(message) -> str:
     text = str(message or "")
     for pattern, friendly in _FRIENDLY:
         if re.search(pattern, text, re.IGNORECASE):
+            if os.environ.get("T2A_FAST_ENGINE") == "onnx":
+                friendly = friendly.replace("Install Text2Audio.bat", "Text2Audio Setup")
             return friendly
     return GENERIC_ERROR
 
@@ -42,19 +47,23 @@ def first_run_checklist(ffmpeg_ok, espeak_ok, models_ok, storage_path):
         free = 0
     gb = free / 1024**3
     disk_ok = free >= MIN_FREE_BYTES
+    managed = os.environ.get("T2A_FAST_ENGINE") == "onnx"
+    repair = "Open Text2Audio Setup again to repair the installation."
     return [
         {"id": "ffmpeg", "label": "Audio tool (ffmpeg)", "ok": bool(ffmpeg_ok),
          "detail": "Found." if ffmpeg_ok else "Not found.",
          "action": "" if ffmpeg_ok else
-         "Run Install Text2Audio.bat again, or install ffmpeg and restart Text2Audio."},
+         (repair if managed else "Run Install Text2Audio.bat again, or install ffmpeg and restart Text2Audio.")},
         {"id": "espeak", "label": "Pronunciation tool (espeak-ng)", "ok": bool(espeak_ok),
          "detail": "Found." if espeak_ok else "Not found.",
          "action": "" if espeak_ok else
-         "Run Install Text2Audio.bat again, or install espeak-ng and restart Text2Audio."},
+         (repair if managed else "Run Install Text2Audio.bat again, or install espeak-ng and restart Text2Audio.")},
         {"id": "models", "label": "Voice model download", "ok": bool(models_ok),
-         "detail": "Downloaded. Text2Audio works offline." if models_ok else "Voice models or English language package missing.",
+         "detail": "Downloaded. Text2Audio works offline." if models_ok else
+         ("The voice download is incomplete." if managed else "Voice models or English language package missing."),
          "action": "" if models_ok else
-         "Double-click Install Text2Audio.bat to download the voice models and the English language package. It is a large one-time download and safe to run again; finished files are kept."},
+         ("Open Text2Audio Setup again. It will resume downloading the voices." if managed else
+          "Double-click Install Text2Audio.bat to download the voice models and the English language package. It is a large one-time download and safe to run again; finished files are kept.")},
         {"id": "disk", "label": "Free disk space", "ok": disk_ok,
          "detail": f"{gb:.1f} GB free." if disk_ok else f"Only {gb:.1f} GB free.",
          "action": "" if disk_ok else

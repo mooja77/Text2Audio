@@ -54,7 +54,7 @@ def test_failing_or_garbled_or_timed_out_nvidia_smi(tmp_path):
 def test_too_little_memory_is_not_usable():
     report = hardware.detect_with_nvidia_smi(_smi("Old Card, 2048"))
     assert report.usable is False and report.vram_gb == 2.0
-    assert "needs at least" in report.message
+    assert "needs a card with 6 GB" in report.message
 
 
 def test_largest_of_several_gpus_is_chosen():
@@ -113,14 +113,23 @@ def test_cli_prints_plain_message_and_exits_zero(tmp_path, monkeypatch, capsys):
     assert "6.0 GB" in capsys.readouterr().out
     assert json.loads(path.read_text(encoding="utf-8"))["gpu_usable"] is True
 
-def test_busy_gpu_uses_fast_voices_instead_of_promising_studio():
+def test_six_gb_card_with_less_than_5_gb_free_keeps_the_studio_voice():
+    # Issues #41 and #42: an RTX 2060 reporting 4.9 GB free was turned away.
+    report = hardware.detect_with_nvidia_smi(_smi("NVIDIA GeForce RTX 2060, 6144, 5030\n"))
+    assert report.usable is True and "4.9 GB is free" in report.message
+    torch = _torch(gib=5.8)
+    torch.cuda.mem_get_info = lambda i: (1024**3, int(5.8 * 1024**3))
+    assert hardware.detect_with_torch(torch).usable is True
+
+
+def test_busy_gpu_is_warned_not_refused():
     # Real query contract: name,total MiB,free MiB. Total VRAM is not free VRAM.
     def probe(cmd, **kw):
         text = "Busy Card, 24576, 2048\n" if "memory.free" in " ".join(cmd) else "Busy Card, 24576\n"
         return SimpleNamespace(returncode=0, stdout=text, stderr="")
     report = hardware.detect_with_nvidia_smi(probe)
-    assert report.usable is False
-    assert "free" in report.message.lower()
+    assert report.usable is True
+    assert "2.0 GB is free" in report.message
 
 
 def test_four_gb_card_cannot_fit_the_documented_studio_peak():
@@ -130,6 +139,6 @@ def test_four_gb_card_cannot_fit_the_documented_studio_peak():
 def test_post_install_busy_gpu_and_invalid_memory_are_safe():
     torch = _torch(gib=24)
     torch.cuda.mem_get_info = lambda i: (2 * 1024**3, 24 * 1024**3)
-    assert hardware.detect_with_torch(torch).usable is False
+    assert hardware.detect_with_torch(torch).usable is True
     for text in ("Card, 24576, nan", "Card, 24576, -1", "Card, 24576, 99999"):
         assert hardware.detect_with_nvidia_smi(_smi(text)).usable is False

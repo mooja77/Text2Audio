@@ -208,6 +208,9 @@ def health():
     ffmpeg = shutil.which("ffmpeg")
     decision = device_decision()
     espeak = shutil.which("espeak-ng") or os.environ.get("PHONEMIZER_ESPEAK_PATH")
+    if os.environ.get("T2A_FAST_ENGINE") == "onnx":
+        from importlib.util import find_spec
+        espeak = find_spec("espeakng_loader") is not None
     items = first_run_checklist(bool(ffmpeg), bool(espeak), models_cached(), LIBRARY_DIR)
     return {"status": "ok", "pid": os.getpid(), "bind": f"{BIND_HOST}:{BIND_PORT}",
             "ffmpeg": bool(ffmpeg), "espeak": bool(espeak),
@@ -309,9 +312,17 @@ def start_render(req: RenderRequest):
 
 
 @app.post("/api/render-upload")
-async def start_render_upload(bookText: str = Form(...), voice: str = Form("af_heart"),
+async def start_render_upload(bookText: str = Form(""), voice: str = Form("af_heart"),
                               speed: float = Form(1.0), title: str = Form(""),
-                              author: str = Form(""), cover: UploadFile | None = File(None)):
+                              author: str = Form(""), cover: UploadFile | None = File(None),
+                              bookFile: UploadFile | None = File(None)):
+    # A plain form field is capped at 1 MB by the form parser, so the page sends the
+    # book as a file.
+    if bookFile:
+        try:
+            bookText = (await _read_upload(bookFile, MAX_BOOK_CHARS * 4)).decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=400, detail="book text must be UTF-8") from exc
     try:
         req = RenderRequest(bookText=bookText, voice=voice, speed=speed, title=title, author=author)
     except Exception as exc:
@@ -486,8 +497,9 @@ def voice_preview(req: PreviewRequest):
         else:
             audio = synth.synth_chunks([_PREVIEW_TEXT])
     except ModelUnavailable:
+        setup = "Text2Audio Setup" if os.environ.get("T2A_FAST_ENGINE") == "onnx" else "Install Text2Audio.bat"
         return JSONResponse(status_code=409, content={
-            "detail": "Voice files are missing or damaged. Run Install Text2Audio.bat again to repair them.",
+            "detail": f"Voice files are missing or damaged. Open {setup} again to repair them.",
             "error": "model_unavailable", "voice": req.voice})
     except StudioUnavailable as exc:
         return JSONResponse(status_code=409, content={

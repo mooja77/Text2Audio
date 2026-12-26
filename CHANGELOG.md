@@ -8,6 +8,8 @@ All notable changes to Text2Audio are recorded here. The format follows
 
 ### Fixed
 
+- 6 GB graphics cards can use the studio voice when some of their memory is in use (#41, #42).
+- Books over 1 MB can be generated with a cover image (#41).
 - Preserve recognised chapter headings when importing TXT, Markdown and text-based PDF books.
 - Keep leading chapter numbers and years in detected titles and narration.
 - List every supported manuscript format in the beginner guide.
