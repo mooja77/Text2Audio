@@ -184,11 +184,18 @@ def test_windows_setup_uses_the_system_mp3_encoder(monkeypatch, tmp_path):
             return tmp_path
 
     def fake_ffmpeg(args):
+        output = Path(args[-1])
+        if output.suffix == ".wav":
+            assert args[args.index("-c:a") + 1] == "pcm_s16le"
+            assert args[args.index("-ac") + 1] == "2"
+            output.write_bytes(b"normalized")
+            return
+        assert "-af" not in args
+        assert Path(args[args.index("-i") + 1]).read_bytes() == b"normalized"
         assert args[args.index("-c:a") + 1] == "mp3_mf"
         assert args[args.index("-b:a") + 1] == "192k"
-        assert args[args.index("-ac") + 1] == "2"
         assert args[args.index("-write_xing") + 1] == "0"
-        Path(args[-1]).write_bytes(b"fixture")
+        output.write_bytes(b"fixture")
 
     monkeypatch.setenv("T2A_WINDOWS_SETUP", "1")
     monkeypatch.setattr(quality, "_run", fake_ffmpeg)
