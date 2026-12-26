@@ -36,6 +36,9 @@ except ImportError:
 Spec = namedtuple('Spec', 'rel size digest kind', defaults=('sha256',))
 KOKORO_REPO = 'hexgrad/Kokoro-82M'
 KOKORO_REV = 'f3ff3571791e39611d31c381e3a41a3af07b4987'
+ONNX_REPO = 'onnx-community/Kokoro-82M-v1.0-ONNX'
+ONNX_REV = '1939ad2a8e416c0acfeecc08a694d14ef25f2231'
+ONNX_MODEL = 'onnx/model_quantized.onnx'
 LANGUAGE_VERSION = '3.8.0'
 CHUNK = 1 << 20
 MB = 1024 * 1024
@@ -81,7 +84,26 @@ tokenizer.json 25470 abd07c710243ba89bf1b21780e7c37ddde92334e g
 conds.pt 107374 6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e
 ''')
 
+_ONNX_VOICES = _specs('''
+af_bella 522240 f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b
+af_heart 522240 d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b
+af_nicole 522240 cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a
+af_sarah 522240 4409fbc125afabacc615d94db5398d847006a737b0247d6892b7a9a0007a2f0a
+af_sky 522240 4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9
+am_adam 522240 162b035ed91cfc48b6046982184c645f72edcdd1b82843347f605d7bf7b15716
+am_echo 522240 3968b92c3c4cd1c4416dbded36c13eaa388a90d5788d02a13e4d781f5f8cf3c3
+am_liam 522240 52403be32fd047c6a44517cb0bcd6b134f2a18baa73e70ef41651e0eab921ade
+am_michael 522240 1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1
+bf_alice 522240 08afa6ba24da61ea5e8efa139e5aadc938d83f0a6da5a900adaf763ac1da5573
+bf_emma 522240 669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73
+bf_isabella 522240 3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f
+bm_daniel 522240 6b3194bbceffb746733cbc22c8f593dd44e401a71d53895a2dca891bc595a1e8
+bm_george 522240 c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc
+bm_lewis 522240 b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97
+''', 'voices/', '.bin')
+_ONNX = (Spec(ONNX_MODEL, 92361116, 'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478'),)
 MANIFEST = {KOKORO_REPO: (KOKORO_REV, _KOKORO + _VOICES),
+            ONNX_REPO: (ONNX_REV, _ONNX + _ONNX_VOICES),
             CHATTERBOX_REPO: (CHATTERBOX_REVISION, _CHATTERBOX)}
 
 
@@ -139,6 +161,11 @@ def want_chatterbox(env=None, gpu_usable=False):
     return env.get('T2A_DOWNLOAD_CHATTERBOX') == '1' or bool(gpu_usable)
 
 
+def fast_voice_repos(env=None):
+    env = os.environ if env is None else env
+    return (ONNX_REPO,) if env.get('T2A_FAST_ENGINE') == 'onnx' else (KOKORO_REPO,)
+
+
 # ---- verification and readiness -------------------------------------------
 def digest_of(path, kind):
     h = hashlib.sha1() if kind == 'git' else hashlib.sha256()
@@ -186,8 +213,8 @@ def models_ready(root=None, env=None, gpu_usable=False, device=None):
     selects what install() downloads and never changes CPU readiness.'''
     env = os.environ if env is None else env
     root = root or hub_cache(env)
-    need = [KOKORO_REPO] + ([CHATTERBOX_REPO] if runtime_needs_chatterbox(env, gpu_usable, device) else [])
-    return language_ready() and all(repo_ready(root, r) for r in need)
+    need = fast_voice_repos(env) + ((CHATTERBOX_REPO,) if runtime_needs_chatterbox(env, gpu_usable, device) else ())
+    return (KOKORO_REPO not in need or language_ready()) and all(repo_ready(root, r) for r in need)
 
 
 class ModelUnavailable(RuntimeError):
@@ -445,7 +472,7 @@ def install(env=None, *, include_chatterbox=None, gpu_usable=False, root=None, o
     root = root or hub_cache(env)
     if include_chatterbox is None:
         include_chatterbox = want_chatterbox(env, gpu_usable)
-    repos = [KOKORO_REPO] + ([CHATTERBOX_REPO] if include_chatterbox else [])
+    repos = list(fast_voice_repos(env)) + ([CHATTERBOX_REPO] if include_chatterbox else [])
     opener = opener or urllib_opener
     plan = [(r, MANIFEST[r][0], s) for r in repos for s in MANIFEST[r][1]]
     os.makedirs(root, exist_ok=True)

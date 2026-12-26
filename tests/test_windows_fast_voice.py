@@ -1,0 +1,60 @@
+from types import SimpleNamespace
+
+import numpy as np
+
+from backend import model_download as md, offline
+from backend.device_fallback import build_kokoro, resolve_device
+from backend.render import chunk_cache_key
+from pipeline.onnx_synth import OnnxSynthesizer
+from pipeline.synth import PRESET_VOICES
+
+
+def test_fast_profile_never_requires_the_spacy_model(monkeypatch, tmp_path):
+    env = {"T2A_FAST_ENGINE": "onnx", "HF_HOME": str(tmp_path)}
+
+    def language_not_used():
+        raise AssertionError("spaCy model should never be checked in the Windows fast profile")
+
+    monkeypatch.setattr(md, "language_ready", language_not_used)
+    monkeypatch.setattr(md, "repo_ready", lambda root, repo: repo == md.ONNX_REPO)
+    assert md.models_ready(env=env)
+    assert offline.models_cached(env)
+    assert {f.rel for f in md.MANIFEST[md.ONNX_REPO][1]} == {
+        md.ONNX_MODEL, *(f"voices/{voice}.bin" for voice in PRESET_VOICES)
+    }
+
+
+def test_four_gigabyte_pc_gets_the_processor_voice(monkeypatch, tmp_path):
+    from backend import hardware
+    import pipeline.onnx_synth
+
+    settings = tmp_path / "settings.json"
+    hardware.write_settings(settings, hardware._report("NVIDIA 4 GB", 4, "nvidia-smi", free_vram_gb=3))
+    decision = resolve_device({}, settings_path=settings)
+    assert decision.device == "cpu" and not decision.studio
+
+    monkeypatch.setenv("T2A_FAST_ENGINE", "onnx")
+    monkeypatch.setattr(pipeline.onnx_synth, "OnnxSynthesizer", lambda *args: args)
+    assert build_kokoro(decision.default_voice, 1, decision.device) == ("af_heart", "a", 1.0)
+    assert chunk_cache_key("af_heart", 1, "Hello")["engine"] == "kokoro-onnx"
+
+
+def test_phonemes_over_the_graph_limit_are_all_rendered():
+    calls = []
+
+    class Session:
+        def run(self, outputs, inputs):
+            calls.append(inputs)
+            return [np.ones((1, 200), dtype=np.float32)]
+
+    synth = OnnxSynthesizer.__new__(OnnxSynthesizer)
+    synth.pronouncer = SimpleNamespace(phonemize=lambda text: ["a" * 511 + "bbb"])
+    synth.british = False
+    synth.vocab = {"a": 1, "b": 2}
+    synth.session = Session()
+    synth.styles = np.zeros((510, 256), dtype=np.float32)
+    synth.speed = 1.1
+    audio = synth.synth_chunk("Long input")
+    assert len(calls) == 2
+    assert [int(i) for call in calls for i in call["input_ids"][0, 1:-1]] == [1] * 511 + [2] * 3
+    assert audio.size > 400

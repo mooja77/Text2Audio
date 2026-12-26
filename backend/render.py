@@ -55,6 +55,9 @@ def chunk_cache_key(voice_id, speed, text) -> dict:
     same voice id."""
     engine = engine_for(voice_id)
     if engine == "kokoro":
+        if os.environ.get("T2A_FAST_ENGINE") == "onnx":
+            return {"version": 1, "engine": "kokoro-onnx", "voice": voice_id,
+                    "speed": float(speed), "text": text}
         return {"version": 1, "voice": voice_id, "speed": float(speed), "text": text}
     return {"version": 2, "engine": engine, "voice": voice_id, "speed": float(speed),
             "text": text}

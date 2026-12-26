@@ -42,14 +42,14 @@ def fake_torch(free_gb):
     return types.SimpleNamespace(cuda=cuda)
 
 
-def smi(free_mib):
-    out = 'Card, 24576, %d\n' % free_mib
+def smi(free_mib, total_mib):
+    out = f'Card, {total_mib}, {free_mib}\n'
     return lambda cmd, **kw: types.SimpleNamespace(returncode=0, stdout=out, stderr='')
 
 
-def settings_file(tmp_path, free_mib):
+def settings_file(tmp_path, free_mib, total_mib=24576):
     path = tmp_path / 'settings.json'
-    hardware.check_and_save(path, run=smi(free_mib))
+    hardware.check_and_save(path, run=smi(free_mib, total_mib))
     return path
 
 
@@ -122,8 +122,8 @@ def test_detected_gpu_settings_drive_device_choice(tmp_path):
     assert d.device == 'cuda' and d.studio
     assert df.resolve_device({'T2A_SETTINGS_PATH': str(path)}, torch_module=fake_torch(12)).studio
     busy = settings_file(tmp_path, 2048)
-    d = df.resolve_device({}, str(busy), torch_module=fake_torch(24))
-    assert d.device == 'cpu' and not d.studio and 'free' in d.reason.lower()
+    d = df.resolve_device({}, str(busy), torch_module=fake_torch(2))
+    assert d.device == 'cuda' and d.studio and 'close games' in d.reason.lower()
 
 
 def test_installed_chatterbox_plus_explicit_cpu_override_stays_cpu(tmp_path):
@@ -140,7 +140,7 @@ def test_settings_gate_chatterbox_download_and_runtime(tmp_path):
     assert md.want_chatterbox({}, usable) and md.runtime_needs_chatterbox({}, usable)
     assert not md.runtime_needs_chatterbox({}, usable, device='cpu')
     assert not md.runtime_needs_chatterbox({'T2A_DEVICE': 'cpu'}, usable)
-    unusable = hardware.gpu_usable_from_settings(settings_file(tmp_path, 2048))
+    unusable = hardware.gpu_usable_from_settings(settings_file(tmp_path, 2048, total_mib=4096))
     assert unusable is False
     assert not md.want_chatterbox({}, unusable) and not md.runtime_needs_chatterbox({}, unusable)
     # opt-in prefetch downloads Chatterbox but never makes the CPU runtime need it
@@ -283,8 +283,8 @@ def test_bind_race_record_goes_to_log_not_console(tmp_path):
 # ---- I-5 orchestration of I-1 + I-2 and models_cached -----------------------
 def test_stage_models_selection_follows_saved_settings(tmp_path, monkeypatch):
     monkeypatch.delenv('T2A_DOWNLOAD_CHATTERBOX', raising=False)
-    for free, expected in ((20480, True), (2048, False)):
-        gpu = hardware.gpu_usable_from_settings(settings_file(tmp_path, free))
+    for total, expected in ((6144, True), (4096, False)):
+        gpu = hardware.gpu_usable_from_settings(settings_file(tmp_path, 2048, total_mib=total))
         seen = {}
 
         def fake(**kw):

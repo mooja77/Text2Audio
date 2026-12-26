@@ -158,6 +158,9 @@ def _free_cuda():
 def build_kokoro(voice_id, speed, device, synth_cls=None):
     """In-process Kokoro on `device`; a CUDA out-of-memory error retries on the CPU."""
     from pipeline.synth import PRESET_VOICES, Synthesizer
+    if synth_cls is None and os.environ.get("T2A_FAST_ENGINE") == "onnx":
+        from pipeline.onnx_synth import OnnxSynthesizer
+        return OnnxSynthesizer(voice_id, PRESET_VOICES[voice_id], float(speed))
     cls = synth_cls or Synthesizer
 
     def make(dev):
