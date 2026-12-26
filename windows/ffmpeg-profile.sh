@@ -8,8 +8,10 @@ jobs=$2
 # The app converts PNG with Windows imaging so FFmpeg does not need zlib.
 # Chapter MP3 export uses Windows Media Foundation. Its upstream encoder
 # shares a source file with video encoders and needs the D3D11 types.
+# Keep MinGW's optional POSIX time wrappers out of time.h. FFmpeg uses
+# the Windows clock and sleep APIs and does not need winpthreads.
 bash "$source_dir/configure" \
-    --arch=x86_64 --target-os=mingw32 --cc=gcc --cxx=g++ --extra-ldflags=-static-libgcc \
+    --arch=x86_64 --target-os=mingw32 --cc=gcc --cxx=g++ --extra-ldflags=-static-libgcc --extra-cflags=-DIN_WINPTHREAD \
     --disable-all --disable-autodetect --disable-network --disable-doc --disable-debug \
     --enable-ffmpeg --enable-ffprobe --enable-avcodec --enable-avfilter --enable-avformat \
     --enable-swscale --enable-swresample --enable-mediafoundation --enable-d3d11va \

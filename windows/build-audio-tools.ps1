@@ -68,6 +68,7 @@ $sndfileBuild = Join-Path $work 'libsndfile-build'
 $cmakeFlags = @(
     '-G', 'Ninja', '-DCMAKE_C_COMPILER=gcc', '-DCMAKE_CXX_COMPILER=g++',
     '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_SHARED_LINKER_FLAGS=-static-libgcc',
+    '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
     '-DBUILD_SHARED_LIBS=ON', '-DENABLE_EXTERNAL_LIBS=OFF', '-DENABLE_MPEG=OFF',
     '-DBUILD_PROGRAMS=OFF', '-DBUILD_EXAMPLES=OFF', '-DBUILD_TESTING=OFF', '-DINSTALL_MANPAGES=OFF'
 )
@@ -79,6 +80,18 @@ $dll = @(Get-ChildItem -LiteralPath $sndfileBuild -Filter '*sndfile*.dll' -File)
 if ($dll.Count -ne 1) { throw 'Expected one shared libsndfile build' }
 Copy-Item -LiteralPath $dll[0].FullName -Destination (Join-Path $output 'libsndfile_x64.dll')
 Copy-Item -LiteralPath (Join-Path $sndfile 'COPYING') -Destination (Join-Path $licenses 'libsndfile-LGPL-2.1.txt')
+
+$imports = foreach ($binary in Get-ChildItem -LiteralPath $output -File) {
+    $metadata = objdump -p $binary.FullName
+    if ($LASTEXITCODE) { throw "Could not read Windows imports: $($binary.Name)" }
+    $libraries = $metadata | Select-String 'DLL Name:' | ForEach-Object { ($_.Line -split 'DLL Name: ')[-1] }
+    $outsideLibraries = $libraries | Where-Object {
+        $_ -notmatch '^(api-ms-win-.+|advapi32|bcrypt|kernel32|msvcrt|ole32|shell32|ucrtbase|user32|winmm)\.dll$'
+    }
+    if ($outsideLibraries) { throw "Unexpected runtime imports in $($binary.Name): $outsideLibraries" }
+    $libraries | ForEach-Object { "$($binary.Name)  $_" }
+}
+$imports | Set-Content -LiteralPath (Join-Path $work 'PE-IMPORTS.txt') -Encoding ascii
 
 $config = & (Join-Path $output 'ffmpeg.exe') -buildconf 2>&1
 if ($LASTEXITCODE) { throw 'Could not record the FFmpeg binary configuration' }

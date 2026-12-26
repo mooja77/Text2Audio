@@ -122,7 +122,7 @@ foreach ($file in 'ffmpeg-9.0.3.tar.xz', 'libsndfile-1.2.2.tar.xz') {
 foreach ($file in 'FFmpeg-LGPL-2.1.txt', 'libsndfile-LGPL-2.1.txt') {
     Copy-AudioBuildFile 'licenses' $file $audioSources
 }
-Copy-Item -LiteralPath (Join-Path $nativeAudio 'BUILD-CONFIG.txt'), (Join-Path $nativeAudio 'SHA256SUMS.txt') -Destination $audioSources
+Copy-Item -LiteralPath (Join-Path $nativeAudio 'BUILD-CONFIG.txt'), (Join-Path $nativeAudio 'SHA256SUMS.txt'), (Join-Path $nativeAudio 'PE-IMPORTS.txt') -Destination $audioSources
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-audio-tools.ps1'), (Join-Path $PSScriptRoot 'ffmpeg-profile.sh') -Destination $audioSources
 
 $manifest = Join-Path $stage 'payload-files.nsh'
