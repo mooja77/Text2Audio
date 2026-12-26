@@ -311,18 +311,28 @@ const Create = {
     const gen = document.getElementById("gen");
     prog.hidden = false; gen.disabled = true;
     document.getElementById("pmsg").textContent = "Reconnecting to the current render…";
-    this.attachRender(jobId, true);
+    this.attachRender(jobId);
   },
 
-  attachRender(jobId, resumed = false) {
+  attachRender(jobId) {
     if (T2A.state.activeSource && T2A.state.activeJob === jobId) return;
     if (T2A.state.activeSource) T2A.state.activeSource.close();
     T2A.state.activeJob = jobId;
-    const gen = document.getElementById("gen");
     const t0 = Date.now();
     const src = new EventSource(`/api/render/${jobId}/stream`);
     T2A.state.activeSource = src;
+    document.getElementById("cancel-render").setAttribute("aria-disabled", "false");
+    const isCurrent = () => T2A.state.activeSource === src && T2A.state.activeJob === jobId;
+    const finish = () => {
+      src.close();
+      localStorage.removeItem("text2audio.activeJob");
+      T2A.state.activeJob = null;
+      T2A.state.activeSource = null;
+      document.getElementById("cancel-render").setAttribute("aria-disabled", "true");
+      document.getElementById("gen").disabled = !T2A.state.ingestReady || !T2A.state.files.length;
+    };
     src.onmessage = ev => {
+      if (!isCurrent()) return;
       const e = JSON.parse(ev.data);
       if (e.type === "progress") {
         document.getElementById("barf").style.width = e.percent + "%";
@@ -338,20 +348,20 @@ const Create = {
         document.getElementById("barf").style.width = "100%";
         document.getElementById("ppct").textContent = "100%";
         document.getElementById("pmsg").textContent = "Done ✓";
-        src.close(); gen.disabled = false; localStorage.removeItem("text2audio.activeJob");
-        T2A.state.activeJob = null; T2A.state.activeSource = null;
+        finish();
         T2A.state.firstValue = true; Onboarding.complete(); T2A.refreshHealth();
-        T2A.toast(resumed ? "Render recovered — audiobook ready" : "Audiobook ready"); T2A.showTab("library");
+        if (typeof e.libraryId === "string" && e.libraryId) T2A.showReadyAudiobook(e.libraryId);
       } else if (e.type === "error") {
         const msg = e.friendly || T2A.friendly(e.message);
         document.getElementById("pmsg").textContent = msg; T2A.alert(msg); T2A.refreshHealth();
-        src.close(); gen.disabled = false; localStorage.removeItem("text2audio.activeJob");
-        T2A.state.activeJob = null; T2A.state.activeSource = null;
+        finish();
       }
     };
     src.onerror = () => {
+      if (!isCurrent()) return;
       if (src.readyState === EventSource.CLOSED) {
-        gen.disabled = false; document.getElementById("pmsg").textContent = "Connection lost";
+        document.getElementById("gen").disabled = !T2A.state.ingestReady || !T2A.state.files.length;
+        document.getElementById("pmsg").textContent = "Connection lost";
         T2A.alert("Connection to the render was lost");
       } else {
         document.getElementById("pmsg").textContent = "Reconnecting to render…";

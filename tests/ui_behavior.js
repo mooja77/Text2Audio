@@ -61,7 +61,7 @@ const targets = [
 
 
 function createFixture(fetchImpl) {
-  const elements = new Map(), streams = [];
+  const elements = new Map(), streams = [], opened = [];
   const node = () => ({
     value: '', style: {}, dataset: {}, files: [], innerHTML: '', textContent: '',
     classList: { toggle() {}, add() {}, remove() {} },
@@ -86,6 +86,7 @@ function createFixture(fetchImpl) {
     File: class { constructor(parts, name) { this.name = name; this.size = parts[0].length; } },
     FormData: class { append() {} },
     Onboarding: { advanceTo() {}, complete() {} },
+    Player: { mount(wrap, item) { opened.push(item.id); } },
   });
   for (const f of ['app.js', 'create.js', 'library.js']) {
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), ctx, { filename: f });
@@ -96,7 +97,7 @@ function createFixture(fetchImpl) {
   T2A.toast = T2A.alert = () => {};
   T2A.api = () => new Promise(() => {}); // Leave chapter reading in flight.
   Create.bind();
-  return { get, doc, T2A, Create, Library, streams };
+  return { get, doc, T2A, Create, Library, streams, opened };
 }
 
 async function exampleBehavior() {
@@ -149,6 +150,69 @@ async function exampleBehavior() {
   assert.equal(later.get('book-text').value, 'My prepared text');
 }
 
+async function completionBehavior() {
+  const f = createFixture();
+  const tabs = ['create', 'help', 'library'].map(name => ({
+    dataset: { tab: name }, classList: { toggle() {} }, setAttribute() {},
+  }));
+  f.doc.querySelectorAll = selector => selector === '.tab' ? tabs :
+    selector === '.tabpane' ? tabs.map(tab => {
+      const pane = f.get('tab-' + tab.dataset.tab);
+      pane.id = 'tab-' + tab.dataset.tab;
+      return pane;
+    }) : [];
+  f.Library.render = () => {};
+  f.get('tab-help').hidden = false;
+  f.get('tab-create').hidden = true;
+  f.doc.activeElement = f.get('help-search');
+  f.Create.attachRender('abcdef0123');
+  f.Create.attachRender('0123456789');
+  f.streams[0].emit({ type: 'done', libraryId: 'stale' });
+  assert.equal(f.get('tab-help').hidden, false, 'stale stream leaves Help visible');
+  assert.equal(f.T2A.state.activeJob, '0123456789');
+  f.streams[1].emit({ type: 'done', libraryId: 'finished' });
+  assert.equal(f.get('tab-help').hidden, false, 'completion leaves Help visible');
+  assert.equal(f.doc.activeElement, f.get('help-search'));
+  assert.equal(f.get('ready-message').textContent, 'Audiobook ready');
+  assert.equal(f.get('cancel-render')['aria-disabled'], 'true');
+  let returnItem;
+  f.T2A.api = () => new Promise(resolve => { returnItem = resolve; });
+  const slowOpen = f.T2A.openReadyAudiobook();
+  f.doc.activeElement = f.get('help-search-2');
+  returnItem({ id: 'finished' });
+  await slowOpen;
+  assert.equal(f.get('tab-help').hidden, false);
+  assert.equal(f.doc.activeElement, f.get('help-search-2'));
+  assert.equal(f.get('ready-message').textContent, 'Audiobook ready');
+
+  const paths = [];
+  const heading = f.get('player-heading');
+  heading.focus = () => { f.doc.activeElement = heading; };
+  f.get('playerwrap').querySelector = selector => selector === 'h2' ? heading : null;
+  f.T2A.api = async path => {
+    paths.push(path);
+    if (paths.length === 1) throw Error('unavailable');
+    return { id: 'finished' };
+  };
+  await f.T2A.openReadyAudiobook();
+  assert.equal(f.get('tab-help').hidden, false);
+  assert.match(f.get('ready-message').textContent, /Couldn.t open this audiobook/);
+  assert.equal(f.get('open-audiobook').textContent, 'Open audiobook');
+  await f.T2A.openReadyAudiobook();
+  assert.deepEqual(paths, ['/api/library/finished', '/api/library/finished']);
+  assert.deepEqual(f.opened, ['finished']);
+  assert.equal(f.doc.activeElement, heading);
+  assert.equal(f.get('tab-library').hidden, false);
+  assert.equal(f.get('audiobook-ready').hidden, true);
+
+  const failed = createFixture();
+  failed.get('audiobook-ready').hidden = true;
+  failed.Create.attachRender('1111111111');
+  failed.streams[0].emit({ type: 'error', friendly: 'Could not render' });
+  assert.equal(failed.get('audiobook-ready').hidden, true);
+  assert.equal(failed.get('pmsg').textContent, 'Could not render');
+}
+
 (async () => {
   for (const t of targets) {
     for (const s of scenarios) {
@@ -171,5 +235,6 @@ async function exampleBehavior() {
     }
   }
   await exampleBehavior();
+  await completionBehavior();
   console.log('ui behaviour ok');
 })().catch(err => { console.error(err && err.stack || err); process.exit(1); });

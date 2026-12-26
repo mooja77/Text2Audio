@@ -22,9 +22,14 @@ const Library = {
   },
 
   async detail(id) {
-    const el = document.getElementById("tab-library");
     let item;
     try { item = await T2A.api(`/api/library/${id}`); } catch (e) { T2A.toast("Not found"); return; }
+    this.showItem(item);
+  },
+
+  showItem(item, focus = false) {
+    const id = item.id;
+    const el = document.getElementById("tab-library");
     el.innerHTML = `<button class="backlink" id="back">← Library</button>
       <div id="playerwrap"></div>
       <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
@@ -39,7 +44,13 @@ const Library = {
       <div id="quality-report" class="panel" style="margin-top:12px" hidden></div>
       ${item.wavKept ? '<div class="muted" style="margin-top:8px;font-size:12px">Source audio kept — you can re-master instantly. Purge to reclaim disk space.</div>' : ''}`;
     document.getElementById("back").onclick = () => this.render();
-    Player.mount(document.getElementById("playerwrap"), item);
+    const player = document.getElementById("playerwrap");
+    Player.mount(player, item);
+    if (focus) {
+      const title = player.querySelector("h2");
+      title.setAttribute("tabindex", "-1");
+      title.focus();
+    }
     document.getElementById("del").onclick = async () => {
       if (!confirm("Delete this audiobook?")) return;
       try { await T2A.api(`/api/library/${id}`, { method: "DELETE" }); T2A.toast("Deleted"); this.render(); }
