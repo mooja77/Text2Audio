@@ -102,7 +102,9 @@ def remove_books(library):
                     (wav / name.replace("\\", "/").split("/")[-1]).unlink(missing_ok=True)
             if not any(wav.iterdir()):
                 wav.rmdir()
-        for name in ("book.m4b", "cover.jpg", "manifest.json"):
+        if meta.get("coverFile") == "cover.jpg":
+            (book / "cover.jpg").unlink(missing_ok=True)
+        for name in ("book.m4b", "manifest.json"):
             (book / name).unlink(missing_ok=True)
         if not any(book.iterdir()):
             book.rmdir()

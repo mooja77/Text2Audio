@@ -2,7 +2,7 @@ const Player = {
   mount(container, item) {
     container.innerHTML = `
       <div class="player">
-        <div style="font-weight:600;font-size:16px">${T2A.esc(item.title)}</div>
+        <h2 style="margin:0;font-weight:600;font-size:16px">${T2A.esc(item.title)}</h2>
         <div class="muted" style="font-size:13px">${T2A.esc(item.author || "")} · ${item.chapters.length} chapters</div>
         <audio id="aud" controls preload="metadata" src="/api/audio/${item.id}"></audio>
         <div class="label">Chapters</div>

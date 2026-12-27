@@ -17,7 +17,8 @@ const Create = {
           <div class="label">Source files</div>
           <div class="dropzone" id="dz" role="button" tabindex="0" aria-label="Add manuscript files: press Enter to browse, or drop files here">Drop manuscript files here, or click to browse
             <input type="file" id="fi" multiple accept=".md,.txt,.docx,.epub,.pdf" aria-label="Manuscript files" hidden></div>
-          <button class="btn example" id="use-example" type="button">Try a sample book</button>
+          <button class="btn example" id="use-example" type="button">Use safe example</button>
+          <p id="example-status" class="muted" role="status"></p>
           <div class="filelist" id="fl"></div>
         </div>
         <div class="panel">
@@ -109,8 +110,13 @@ const Create = {
     document.getElementById("f-voice").onchange = e => { T2A.state.voice = e.target.value; this.saveSettings(); };
     document.getElementById("f-speed").oninput = e => {
       T2A.state.speed = parseFloat(e.target.value); document.getElementById("spd").textContent = e.target.value; this.saveSettings(); };
-    document.getElementById("f-title").oninput = () => this.saveSettings();
-    document.getElementById("f-author").oninput = () => this.saveSettings();
+    for (const id of ["f-title", "f-author"]) {
+      document.getElementById(id).oninput = () => {
+        this.invalidateExample();
+        this.saveSettings();
+      };
+    }
+    document.getElementById("book-text").oninput = () => this.invalidateExample();
     document.getElementById("f-prev").onclick = () => this.preview();
     document.getElementById("gen").onclick = () => this.generate();
     document.getElementById("apply-text").onclick = () => this.applyEditedText();
@@ -118,24 +124,59 @@ const Create = {
     this.renderFiles();
   },
 
-  async loadExample() {
-    try {
-      const r = await fetch("/examples/sample-book.txt");
-      if (!r.ok) throw new Error("example unavailable");
-      const text = await r.text();
-      const file = new File([text], "safe-example-book.txt", { type: "text/plain" });
-      T2A.state.files = [];
-      this.addFiles([file]);
-      document.getElementById("f-title").value = "A Quiet Village";
-      document.getElementById("f-author").value = "Synthetic Example";
-      this.saveSettings();
-      Onboarding.advanceTo(1);
-      T2A.toast("Safe example loaded");
-    } catch { T2A.toast("The sample book could not open. Try again or add your own text."); }
+  invalidateExample() {
+    const request = this.exampleRequest;
+    if (!request || request.button !== document.getElementById("use-example")) return;
+    request.valid = false;
+    document.getElementById("example-status").textContent =
+      "Your draft is still here. Use the example from an empty draft.";
   },
 
-  addFiles(fileList) {
+  async loadExample() {
+    const button = document.getElementById("use-example");
+    if (this.exampleRequest?.button === button) return;
+    const status = document.getElementById("example-status");
+    const title = document.getElementById("f-title");
+    const author = document.getElementById("f-author");
+    const editor = document.getElementById("book-text");
+    const hasDraft = () => T2A.state.files.length || T2A.state.bookText ||
+      title.value || author.value || editor.value;
+    if (hasDraft()) {
+      status.textContent = "Your draft is still here. Use the example from an empty draft.";
+      return;
+    }
+
+    const request = { button, valid: true };
+    const ownsChooser = () => request.valid && this.exampleRequest === request &&
+      button === document.getElementById("use-example") && !document.getElementById("tab-create").hidden && !hasDraft();
+    this.exampleRequest = request;
+    button.setAttribute("aria-disabled", "true");
+    button.textContent = "Loading example…";
+    status.textContent = "Loading example…";
+    try {
+      const response = await fetch("/examples/sample-book.txt");
+      if (!response.ok) throw new Error("Example unavailable");
+      const content = await response.text();
+      if (!ownsChooser()) return;
+      const file = new File([content], "safe-example-book.txt", { type: "text/plain" });
+      this.addFiles([file], { example: true });
+      title.value = "A Quiet Village";
+      author.value = "Synthetic Example";
+      this.saveSettings();
+      Onboarding.advanceTo(1);
+      status.textContent = "Example file added.";
+    } catch {
+      if (ownsChooser()) status.textContent = "Couldn’t load the example. Try again or choose a manuscript.";
+    } finally {
+      if (this.exampleRequest === request) this.exampleRequest = null;
+      button.setAttribute("aria-disabled", "false");
+      button.textContent = "Use safe example";
+    }
+  },
+
+  addFiles(fileList, { example = false } = {}) {
     const wanted = fileList.filter(f => /\.(md|txt|docx|epub|pdf)$/i.test(f.name));
+    if (wanted.length && !example) this.invalidateExample();
     T2A.state.files.push(...wanted);
     T2A.state.bookText = ""; T2A.state.ingestReady = false;
     T2A.state.files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -152,11 +193,13 @@ const Create = {
          <button class="x down" data-i="${i}" aria-label="Move ${T2A.esc(f.name)} down">↓</button>
          <button class="x remove" data-x="${i}" aria-label="Remove ${T2A.esc(f.name)}">✕</button></div>`).join("");
     fl.querySelectorAll(".remove").forEach(b => b.onclick = () => {
+      this.invalidateExample();
       T2A.state.files.splice(+b.dataset.x, 1); T2A.state.bookText = "";
       T2A.state.ingestReady = false; this.renderFiles(); this.refreshChapters(); });
     fl.querySelectorAll(".up,.down").forEach(b => b.onclick = () => {
       const from = +b.dataset.i, to = from + (b.classList.contains("up") ? -1 : 1);
       if (to < 0 || to >= T2A.state.files.length) return;
+      this.invalidateExample();
       const [file] = T2A.state.files.splice(from, 1); T2A.state.files.splice(to, 0, file);
       T2A.state.bookText = ""; T2A.state.ingestReady = false;
       this.renderFiles(); this.refreshChapters();
@@ -174,6 +217,8 @@ const Create = {
       row.ondragover = e => e.preventDefault();
       row.ondrop = e => {
         e.preventDefault(); const dropI = +row.dataset.i;
+        if (dragI === null || dragI === dropI) return;
+        this.invalidateExample();
         const arr = T2A.state.files; const [m] = arr.splice(dragI, 1); arr.splice(dropI, 0, m);
         T2A.state.bookText = ""; T2A.state.ingestReady = false;
         this.renderFiles(); this.refreshChapters();
@@ -266,18 +311,28 @@ const Create = {
     const gen = document.getElementById("gen");
     prog.hidden = false; gen.disabled = true;
     document.getElementById("pmsg").textContent = "Reconnecting to the current render…";
-    this.attachRender(jobId, true);
+    this.attachRender(jobId);
   },
 
-  attachRender(jobId, resumed = false) {
+  attachRender(jobId) {
     if (T2A.state.activeSource && T2A.state.activeJob === jobId) return;
     if (T2A.state.activeSource) T2A.state.activeSource.close();
     T2A.state.activeJob = jobId;
-    const gen = document.getElementById("gen");
     const t0 = Date.now();
     const src = new EventSource(`/api/render/${jobId}/stream`);
     T2A.state.activeSource = src;
+    document.getElementById("cancel-render").setAttribute("aria-disabled", "false");
+    const isCurrent = () => T2A.state.activeSource === src && T2A.state.activeJob === jobId;
+    const finish = () => {
+      src.close();
+      localStorage.removeItem("text2audio.activeJob");
+      T2A.state.activeJob = null;
+      T2A.state.activeSource = null;
+      document.getElementById("cancel-render").setAttribute("aria-disabled", "true");
+      document.getElementById("gen").disabled = !T2A.state.ingestReady || !T2A.state.files.length;
+    };
     src.onmessage = ev => {
+      if (!isCurrent()) return;
       const e = JSON.parse(ev.data);
       if (e.type === "progress") {
         document.getElementById("barf").style.width = e.percent + "%";
@@ -293,20 +348,20 @@ const Create = {
         document.getElementById("barf").style.width = "100%";
         document.getElementById("ppct").textContent = "100%";
         document.getElementById("pmsg").textContent = "Done ✓";
-        src.close(); gen.disabled = false; localStorage.removeItem("text2audio.activeJob");
-        T2A.state.activeJob = null; T2A.state.activeSource = null;
+        finish();
         T2A.state.firstValue = true; Onboarding.complete(); T2A.refreshHealth();
-        T2A.toast(resumed ? "Render recovered — audiobook ready" : "Audiobook ready"); T2A.showTab("library");
+        if (typeof e.libraryId === "string" && e.libraryId) T2A.showReadyAudiobook(e.libraryId);
       } else if (e.type === "error") {
         const msg = e.friendly || T2A.friendly(e.message);
         document.getElementById("pmsg").textContent = msg; T2A.alert(msg); T2A.refreshHealth();
-        src.close(); gen.disabled = false; localStorage.removeItem("text2audio.activeJob");
-        T2A.state.activeJob = null; T2A.state.activeSource = null;
+        finish();
       }
     };
     src.onerror = () => {
+      if (!isCurrent()) return;
       if (src.readyState === EventSource.CLOSED) {
-        gen.disabled = false; document.getElementById("pmsg").textContent = "Connection lost";
+        document.getElementById("gen").disabled = !T2A.state.ingestReady || !T2A.state.files.length;
+        document.getElementById("pmsg").textContent = "Connection lost";
         T2A.alert("Connection to the render was lost");
       } else {
         document.getElementById("pmsg").textContent = "Reconnecting to render…";

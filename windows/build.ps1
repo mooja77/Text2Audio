@@ -100,6 +100,10 @@ foreach ($name in 'server.py', 'LICENSE', 'THIRD_PARTY_LICENSES.md', 'backend', 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows_app.py') -Destination $appDir
 
 $exe = Join-Path $pythonDir 'python.exe'
+$appVersion = & $exe -B -c 'from pathlib import Path; import sys, tomllib; print(tomllib.loads(Path(sys.argv[1]).read_text(encoding=''utf-8''))[''project''][''version''])' (Join-Path $repo 'pyproject.toml')
+if ($LASTEXITCODE -or $appVersion -notmatch '^\d+\.\d+\.\d+$') {
+    throw 'Could not read the Text2Audio release version from pyproject.toml'
+}
 & $exe -m pip --isolated --cache-dir $env:PIP_CACHE_DIR install --index-url https://pypi.org/simple `
     --require-hashes -r (Join-Path $PSScriptRoot 'build-requirements.lock')
 if ($LASTEXITCODE) { throw 'Python build dependencies could not be installed' }
@@ -125,10 +129,12 @@ foreach ($file in 'FFmpeg-LGPL-2.1.txt', 'libsndfile-LGPL-2.1.txt') {
 Copy-Item -LiteralPath (Join-Path $nativeAudio 'BUILD-CONFIG.txt'), (Join-Path $nativeAudio 'SHA256SUMS.txt'), (Join-Path $nativeAudio 'PE-IMPORTS.txt') -Destination $audioSources
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-audio-tools.ps1'), (Join-Path $PSScriptRoot 'ffmpeg-profile.sh') -Destination $audioSources
 
+$cacheTag, $cacheMagic = & $exe -B -c 'import sys, importlib.util; print(sys.implementation.cache_tag); print(importlib.util.MAGIC_NUMBER.hex())'
+if ($LASTEXITCODE) { throw 'Could not identify the bundled Python bytecode format' }
 $manifest = Join-Path $stage 'payload-files.nsh'
-& (Join-Path $PSScriptRoot 'payload-manifest.ps1') -Payload $payload -Output $manifest
+& (Join-Path $PSScriptRoot 'payload-manifest.ps1') -Payload $payload -Output $manifest -CacheTag $cacheTag -CacheMagic $cacheMagic
 $compiler = Join-Path $stage 'nsis-3.13\Bin\makensis.exe'
-& $compiler '/V2' "/DPAYLOAD=$payload" "/DMANIFEST=$manifest" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'setup.nsi')
+& $compiler '/V2' "/DPAYLOAD=$payload" "/DMANIFEST=$manifest" "/DOUTPUT=$output" "/DAPP_VERSION=$appVersion" (Join-Path $PSScriptRoot 'setup.nsi')
 if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $output)) { throw 'Setup build failed' }
 Get-Item -LiteralPath $output | Select-Object FullName, Length
 Get-FileHash -LiteralPath $output

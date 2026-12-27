@@ -34,6 +34,14 @@ All notable changes to Text2Audio are recorded here. The format follows
 - Integration tests for installer/runtime seams, with isolated server import and
   inherited-path regressions. Existing batch files are unchanged.
 
+## [1.5.2]
+
+- Windows repair and uninstall remove bytecode caches for shipped Python files while preserving unrelated files.
+- Keep your manuscript when the example finishes loading after you start editing.
+- Open a finished audiobook when you are ready without losing your place in the studio.
+
+See the [1.5.2 release notes](docs/RELEASE-NOTES-1.5.2.md).
+
 ## [1.5.0] - 2026-11-04
 
 New voice engine. The studio narrator and voice cloning now use Chatterbox
