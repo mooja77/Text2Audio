@@ -287,7 +287,8 @@ def test_removal_manifest_lists_only_bytecode_for_shipped_python_sources(tmp_pat
     payload = tmp_path / "payload"
     for relative in (
         "app/backend/shipped.py", "python/Lib/site-packages/package.py",
-        "app/backend/__pycache__/unrelated.cpython-313.pyc", "user/data/settings.json",
+        "app/backend/__pycache__/unrelated.cpython-313.pyc", "user/data/helper.py",
+        "application/other.py",
     ):
         file = payload / relative
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -303,9 +304,18 @@ def test_removal_manifest_lists_only_bytecode_for_shipped_python_sources(tmp_pat
     for index in range(4):
         assert f"!define PYTHON_MAGIC_{index} 0x0{index + 1}" in manifest
     cache_cleanup = manifest.split("!macro RemoveBytecode\n", 1)[1].split("!macroend", 1)[0]
-    for suffix in ("cpython-313.pyc", "cpython-313.opt-1.pyc", "cpython-313.opt-2.pyc"):
-        assert f'!insertmacro RemoveBytecodeFile "$INSTDIR\\app\\backend\\__pycache__\\shipped.{suffix}"' in cache_cleanup
-        assert f"package.{suffix}" in cache_cleanup
-    assert "unrelated" not in cache_cleanup
-    assert "settings.json" not in cache_cleanup
+    expected_lines = []
+    for folder, source in (
+        (r"app\backend", "shipped"), (r"python\Lib\site-packages", "package"),
+    ):
+        cache = f"$INSTDIR\\{folder}\\__pycache__"
+        expected_lines.append(f'!insertmacro BeginBytecodeDirectory "{cache}"')
+        for optimization in ("", ".opt-1", ".opt-2"):
+            expected_lines.append(
+                f'!insertmacro RemoveBytecodeFile "{cache}\\{source}.cpython-313{optimization}.pyc"'
+            )
+        expected_lines.append(f'!insertmacro EndBytecodeDirectory "{cache}"')
+    assert sorted(line.strip() for line in cache_cleanup.splitlines()) == sorted(expected_lines)
+    assert "unrelated.cpython-313.pyc" not in manifest
+    assert r'!insertmacro RemoveFile "$INSTDIR\app\backend\shipped.py"' in manifest
     assert "RMDir /r" not in cache_cleanup

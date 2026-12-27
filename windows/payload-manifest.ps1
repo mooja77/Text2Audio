@@ -5,13 +5,14 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{8}$')][string]$CacheMagic
 )
 $ErrorActionPreference = 'Stop'
-$root = [IO.Path]::GetFullPath($Payload).TrimEnd('\')
+$separator = [IO.Path]::DirectorySeparatorChar
+$root = [IO.Path]::GetFullPath($Payload).TrimEnd($separator)
 $items = Get-ChildItem -LiteralPath $root -Recurse -Force | Where-Object { $_.Extension -ne '.pyc' }
 $directories = $items | Where-Object PSIsContainer | Sort-Object { $_.FullName.Length }
 $files = $items | Where-Object { -not $_.PSIsContainer } | Sort-Object FullName
 
 function Format-Path($Item) {
-    $relative = $Item.FullName.Substring($root.Length + 1)
+    $relative = $Item.FullName.Substring($root.Length + 1).Replace($separator, [char]'\')
     if ($relative -match '["\r\n]') { throw "Invalid setup payload path: $relative" }
     return '$INSTDIR\' + $relative.Replace('$', '$$')
 }
