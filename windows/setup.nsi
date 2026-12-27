@@ -1,5 +1,11 @@
 Unicode true
 Name "Text2Audio"
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "Text2Audio"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "Text2Audio Setup"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "LegalCopyright" "Licensed under the MIT License"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Text2Audio-Windows"
 RequestExecutionLevel user
@@ -181,6 +187,7 @@ Section
   ${Else}
     CreateShortcut "$SMPROGRAMS\${START_LINK}" "$INSTDIR\python\python.exe" '-B "$INSTDIR\app\windows_app.py"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Text2Audio"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\${UNINSTALLER}"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
