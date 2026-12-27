@@ -243,6 +243,253 @@ async function completionBehavior() {
   assert.equal(failed.get('pmsg').textContent, 'Could not render');
 }
 
+function previewFixture(fetchImpl, playImpl = okPlay) {
+  const elements = new Map(), alerts = [], revoked = [], audios = [], signals = [];
+  let refreshes = 0;
+  const node = id => ({
+    id, value: '', style: {}, dataset: {}, files: [], innerHTML: '', textContent: '',
+    hidden: false, disabled: false,
+    classList: { toggle() {}, add() {}, remove() {} },
+    querySelectorAll: () => [],
+    setAttribute(key, value) { this[key] = value; },
+    getAttribute(key) { return this[key]; },
+  });
+  const doc = {
+    activeElement: null,
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, node(id));
+      return elements.get(id);
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const tabs = ['create', 'library', 'voices', 'pronounce', 'help'].map(name => ({
+    dataset: { tab: name }, classList: { toggle() {} }, setAttribute() {},
+  }));
+  doc.querySelectorAll = selector => selector === '.tab' ? tabs :
+    selector === '.tabpane' ? tabs.map(tab => doc.getElementById('tab-' + tab.dataset.tab)) : [];
+  const ctx = vm.createContext({
+    window: { addEventListener() {} },
+    document: doc,
+    fetch(url, opts) {
+      if (opts && opts.signal) signals.push(opts.signal);
+      return fetchImpl(url, opts);
+    },
+    AbortController,
+    URL: {
+      createObjectURL: blob => 'blob:' + (blob.voice || 'fake'),
+      revokeObjectURL: u => revoked.push(u),
+    },
+    Audio: class {
+      constructor(u) { this.url = u; this.paused = false; audios.push(this); }
+      pause() { this.paused = true; }
+      play() { return playImpl(this); }
+    },
+    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    location: {},
+    Onboarding: { markup: () => '', bind() {}, advanceTo() {}, complete() {} },
+    Library: { render() {}, showItem() {} },
+    Voices: { render() {}, syncClone() {} },
+    Pronounce: { render() {} },
+    Help: { render() {} },
+    console, setTimeout,
+  });
+  for (const f of ['app.js', 'create.js']) {
+    vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), ctx, { filename: f });
+  }
+  const [T2A, Create] = vm.runInContext('[T2A, Create]', ctx);
+  T2A.refreshHealth = async () => { refreshes++; };
+  T2A.alert = m => alerts.push(m);
+  const get = id => doc.getElementById(id);
+  get('f-prev').textContent = PLAY + ' Preview';
+  Create.bind();
+  return { get, doc, T2A, Create, alerts, revoked, audios, signals, refreshCount: () => refreshes };
+}
+
+function voiceResp(voice, ok = true, status = 200, text = '') {
+  return { ok, status, text: async () => text, blob: async () => ({ voice }) };
+}
+
+async function voicePreviewGuardBehavior() {
+  // 1. Delayed Voice A, switch to Voice B and click Preview again; Voice A resolves first, Voice B second.
+  const pending = new Map();
+  const f = previewFixture((url, opts) => {
+    const voice = JSON.parse(opts.body).voice;
+    return new Promise((resolve, reject) => pending.set(voice, { resolve, reject }));
+  });
+  f.T2A.state.voice = 'af_heart';
+  f.T2A.state.files = [{ name: 'chapter1.txt', size: 120 }];
+  f.T2A.state.bookText = 'Original manuscript text';
+  f.get('book-text').value = 'Original manuscript text';
+  f.get('f-title').value = 'My Novel';
+  f.get('f-author').value = 'Jane Doe';
+  f.doc.activeElement = f.get('f-prev');
+
+  const pA = f.get('f-prev').onclick();
+  assert.equal(f.get('f-prev').textContent, 'Loading preview…');
+  assert.equal(f.get('f-prev').getAttribute('aria-busy'), 'true');
+  assert.equal(f.get('f-prev').disabled, false, 'Preview button must stay focusable while loading');
+  assert.equal(f.doc.activeElement, f.get('f-prev'));
+
+  f.T2A.state.voice = 'bm_george';
+  const pB = f.get('f-prev').onclick();
+  assert.equal(f.signals[0].aborted, true, 'Voice A fetch must be aborted when Voice B starts');
+  assert.equal(f.signals[1].aborted, false);
+
+  pending.get('af_heart').resolve(voiceResp('af_heart'));
+  await pA;
+  assert.equal(f.audios.length, 0, 'Stale Voice A must not play');
+  assert.equal(f.get('f-prev').textContent, 'Loading preview…', 'Button must stay loading until Voice B settles');
+  assert.equal(f.get('f-prev').getAttribute('aria-busy'), 'true');
+  assert.equal(f.refreshCount(), 0, 'Stale Voice A must not refresh health');
+
+  pending.get('bm_george').resolve(voiceResp('bm_george'));
+  await pB;
+  assert.equal(f.audios.length, 1, 'Only Voice B must play');
+  assert.equal(f.audios[0].url, 'blob:bm_george');
+  assert.equal(f.get('f-prev').textContent, PLAY + ' Preview');
+  assert.equal(f.get('f-prev').getAttribute('aria-busy'), 'false');
+  assert.equal(f.doc.activeElement, f.get('f-prev'), 'Focus must stay where the user put it');
+  assert.equal(f.T2A.state.bookText, 'Original manuscript text');
+  assert.equal(f.get('book-text').value, 'Original manuscript text');
+  assert.equal(f.get('f-title').value, 'My Novel');
+  assert.equal(f.get('f-author').value, 'Jane Doe');
+  assert.deepStrictEqual(f.alerts, []);
+
+  // Changing narrator voice via select stops currently playing audio and revokes URL once.
+  f.get('f-voice').onchange({ target: { value: 'af_bella' } });
+  assert.equal(f.audios[0].paused, true, 'Playing preview must pause on voice change');
+  assert.deepStrictEqual(f.revoked, ['blob:bm_george'], 'Object URL revoked once on voice change');
+  assert.equal(f.doc.activeElement, f.get('f-prev'), 'Voice change must not move focus');
+
+  // 2. Double-click same voice mid-flight: only second plays, button stays loading until second settles.
+  const dblPending = [];
+  const d = previewFixture(() => new Promise(resolve => dblPending.push(resolve)));
+  d.T2A.state.voice = 'af_heart';
+  const d1 = d.get('f-prev').onclick();
+  const d2 = d.get('f-prev').onclick();
+  assert.equal(d.signals[0].aborted, true, 'First click aborted on double-click');
+  dblPending[0](voiceResp('first'));
+  await d1;
+  assert.equal(d.audios.length, 0);
+  assert.equal(d.get('f-prev').textContent, 'Loading preview…');
+  dblPending[1](voiceResp('second'));
+  await d2;
+  assert.equal(d.audios.length, 1);
+  assert.equal(d.audios[0].url, 'blob:second');
+  assert.equal(d.get('f-prev').textContent, PLAY + ' Preview');
+  // Clicking Preview again while audio is playing stops old audio and revokes URL once.
+  const d3 = d.get('f-prev').onclick();
+  assert.equal(d.audios[0].paused, true);
+  assert.deepStrictEqual(d.revoked, ['blob:second']);
+  dblPending[2](voiceResp('third'));
+  await d3;
+  assert.equal(d.audios.length, 2);
+  assert.equal(d.audios[1].url, 'blob:third');
+  d.audios[1].onended();
+  assert.deepStrictEqual(d.revoked, ['blob:second', 'blob:third']);
+
+  // 3. Switch to Library while preview is pending: late resolution does not play; late error stays silent.
+  let resolveTab, rejectTab;
+  const tabOk = previewFixture(() => new Promise(r => { resolveTab = r; }));
+  tabOk.T2A.state.voice = 'af_heart';
+  tabOk.doc.activeElement = tabOk.get('f-title');
+  const t1 = tabOk.get('f-prev').onclick();
+  tabOk.T2A.showTab('library');
+  assert.equal(tabOk.signals[0].aborted, true, 'Leaving Create aborts pending preview');
+  assert.equal(tabOk.get('tab-create').hidden, true);
+  assert.equal(tabOk.doc.activeElement, tabOk.get('f-title'), 'Leaving tab must not move focus');
+  resolveTab(voiceResp('af_heart'));
+  await t1;
+  assert.equal(tabOk.audios.length, 0, 'Late resolution after tab switch must not play');
+  assert.deepStrictEqual(tabOk.alerts, []);
+  assert.deepStrictEqual(tabOk.revoked, []);
+
+  const tabErr = previewFixture(() => new Promise((_, rej) => { rejectTab = rej; }));
+  tabErr.T2A.state.voice = 'af_heart';
+  const t2 = tabErr.get('f-prev').onclick();
+  tabErr.T2A.showTab('library');
+  rejectTab(new Error('late network fail'));
+  await t2;
+  assert.deepStrictEqual(tabErr.alerts, [], 'Late error after tab switch must stay silent');
+
+  // Leaving Create and returning to Create before stale reply arrives: stale reply stays silent.
+  let resolveReturn;
+  const ret = previewFixture(() => new Promise(r => { resolveReturn = r; }));
+  ret.T2A.state.voice = 'af_heart';
+  const r1 = ret.get('f-prev').onclick();
+  ret.T2A.showTab('library');
+  ret.T2A.showTab('create');
+  resolveReturn(voiceResp('af_heart'));
+  await r1;
+  assert.equal(ret.audios.length, 0, 'Stale reply after leave-and-return must not play');
+
+  // 4. Refused preview for active voice shows plain error and allows retry.
+  let attempt = 0;
+  const retry = previewFixture(async () => {
+    attempt++;
+    if (attempt === 1) throw new Error('boom');
+    return voiceResp('af_heart');
+  });
+  retry.T2A.state.voice = 'af_heart';
+  await retry.get('f-prev').onclick();
+  assert.deepStrictEqual(retry.alerts, ['Preview failed. Please try again.']);
+  assert.equal(retry.get('f-prev').textContent, PLAY + ' Preview');
+  assert.equal(retry.get('f-prev').getAttribute('aria-busy'), 'false');
+  assert.equal(retry.audios.length, 0);
+  await retry.get('f-prev').onclick();
+  assert.equal(retry.audios.length, 1, 'Retry after refusal must succeed');
+  assert.equal(retry.audios[0].url, 'blob:af_heart');
+  assert.equal(retry.get('f-prev').textContent, PLAY + ' Preview');
+  assert.equal(retry.get('f-prev').getAttribute('aria-busy'), 'false');
+
+  // 5. Audio.play rejection revokes object URL once and alerts plain error.
+  const playFail = previewFixture(async () => voiceResp('af_heart'), () => Promise.reject(new Error('blocked')));
+  playFail.T2A.state.voice = 'af_heart';
+  await playFail.get('f-prev').onclick();
+  assert.deepStrictEqual(playFail.revoked, ['blob:af_heart'], 'Failed audio.play must revoke URL once');
+  assert.deepStrictEqual(playFail.alerts, ['Preview failed. Please try again.']);
+
+  // 6. Real AbortError rejection when fetch honors AbortSignal stays silent and keeps newer preview loading.
+  let resolveSecond;
+  let callNum = 0;
+  const aborting = previewFixture((url, opts) => {
+    callNum++;
+    if (callNum === 1) {
+      return new Promise((resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })));
+      });
+    }
+    return new Promise(resolve => { resolveSecond = resolve; });
+  });
+  aborting.T2A.state.voice = 'af_heart';
+  const a1 = aborting.get('f-prev').onclick();
+  aborting.T2A.state.voice = 'bm_george';
+  const a2 = aborting.get('f-prev').onclick();
+  await a1;
+  assert.deepStrictEqual(aborting.alerts, [], 'Aborted first fetch must not alert');
+  assert.equal(aborting.get('f-prev').textContent, 'Loading preview…', 'Aborted first fetch must not reset button');
+  resolveSecond(voiceResp('bm_george'));
+  await a2;
+  assert.equal(aborting.audios.length, 1);
+  assert.equal(aborting.audios[0].url, 'blob:bm_george');
+  assert.equal(aborting.get('f-prev').textContent, PLAY + ' Preview');
+
+  // 7. Pending audio.play() cancelled by voice change pauses audio, revokes URL once, and stays silent.
+  let rejectPlay;
+  const midPlay = previewFixture(async () => voiceResp('af_heart'), () => new Promise((_, rej) => { rejectPlay = rej; }));
+  midPlay.T2A.state.voice = 'af_heart';
+  const mp = midPlay.get('f-prev').onclick();
+  await new Promise(r => setTimeout(r, 0));
+  midPlay.get('f-voice').onchange({ target: { value: 'bm_george' } });
+  assert.equal(midPlay.audios[0].paused, true);
+  assert.deepStrictEqual(midPlay.revoked, ['blob:af_heart']);
+  rejectPlay(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+  await mp;
+  assert.deepStrictEqual(midPlay.revoked, ['blob:af_heart'], 'Must not double-revoke object URL');
+  assert.deepStrictEqual(midPlay.alerts, [], 'Cancelled play rejection must stay silent');
+}
+
 (async () => {
   for (const t of targets) {
     for (const s of scenarios) {
@@ -266,6 +513,7 @@ async function completionBehavior() {
   }
   await exampleBehavior();
   await completionBehavior();
+  await voicePreviewGuardBehavior();
   const selectionResults = await Promise.allSettled([
     librarySelectionBehavior(true), librarySelectionBehavior(false),
   ]);

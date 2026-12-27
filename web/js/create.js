@@ -1,5 +1,12 @@
 const Create = {
+  previewVersion: 0,
+  previewController: null,
+  previewAudio: null,
+  previewUrl: null,
+  previewCleanup: null,
+
   render() {
+    this.stopPreview({ resetButton: false });
     const el = document.getElementById("tab-create");
     const opt = v => `<option value="${T2A.esc(v.id)}" ${v.id === T2A.state.voice ? "selected" : ""}>${T2A.esc(v.label)}${v.kind === "cloned" ? " (cloned)" : ` · ${T2A.esc(v.accent)} ${T2A.esc(v.gender)}`}</option>`;
     const group = (label, kind) => {
@@ -60,8 +67,10 @@ const Create = {
     if (!sel || !T2A.state.voices.length) return;
     const h = T2A.state.health;
     const unavailable = h && h.studio && !h.studio.available ? h.studio.reason : "";
+    const prevVoice = T2A.state.voice;
     const cur = T2A.state.voices.find(v => v.id === T2A.state.voice);
     if ((!cur || T2A.voiceBlocked(cur)) && h && T2A.state.voices.some(v => v.id === h.defaultVoice)) T2A.state.voice = h.defaultVoice;
+    if (T2A.state.voice !== prevVoice) this.stopPreview();
     const opt = v => {
       const blocked = T2A.voiceBlocked(v);
       const label = T2A.esc(v.label) + (blocked ? " (unavailable)" : v.kind === "cloned" ? " (cloned)" : " · " + T2A.esc(v.accent) + " " + T2A.esc(v.gender));
@@ -107,7 +116,11 @@ const Create = {
     dz.ondragleave = () => dz.classList.remove("drag");
     dz.ondrop = e => { e.preventDefault(); dz.classList.remove("drag"); this.addFiles([...e.dataTransfer.files]); };
     document.getElementById("use-example").onclick = () => this.loadExample();
-    document.getElementById("f-voice").onchange = e => { T2A.state.voice = e.target.value; this.saveSettings(); };
+    document.getElementById("f-voice").onchange = e => {
+      T2A.state.voice = e.target.value;
+      this.stopPreview();
+      this.saveSettings();
+    };
     document.getElementById("f-speed").oninput = e => {
       T2A.state.speed = parseFloat(e.target.value); document.getElementById("spd").textContent = e.target.value; this.saveSettings(); };
     for (const id of ["f-title", "f-author"]) {
@@ -258,17 +271,105 @@ const Create = {
     }
   },
 
+  stopPreview({ resetButton = true } = {}) {
+    this.previewVersion++;
+    if (this.previewController) {
+      try { this.previewController.abort(); } catch {}
+      this.previewController = null;
+    }
+    if (this.previewAudio) {
+      const audio = this.previewAudio;
+      this.previewAudio = null;
+      audio.onended = null;
+      audio.onerror = null;
+      try { if (typeof audio.pause === "function") audio.pause(); } catch {}
+    }
+    if (this.previewCleanup) {
+      const fn = this.previewCleanup;
+      this.previewCleanup = null;
+      try { fn(); } catch {}
+    } else if (this.previewUrl) {
+      const url = this.previewUrl;
+      this.previewUrl = null;
+      try { URL.revokeObjectURL(url); } catch {}
+    }
+    if (resetButton) {
+      const btn = document.getElementById("f-prev");
+      if (btn) {
+        btn.textContent = "▶ Preview";
+        if (typeof btn.setAttribute === "function") btn.setAttribute("aria-busy", "false");
+      }
+    }
+  },
+
   async preview() {
-    const btn = document.getElementById("f-prev"); btn.textContent = "…";
+    const btn = document.getElementById("f-prev");
+    if (!btn) return;
+    this.stopPreview({ resetButton: false });
+    const version = this.previewVersion;
+    const voice = T2A.state.voice;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    this.previewController = controller;
+    const ownsButton = () => {
+      const tab = document.getElementById("tab-create");
+      return version === this.previewVersion &&
+        (!tab || !tab.hidden) &&
+        document.getElementById("f-prev") === btn;
+    };
+    const isCurrent = () => ownsButton() && T2A.state.voice === voice;
+    btn.textContent = "Loading preview…";
+    if (typeof btn.setAttribute === "function") btn.setAttribute("aria-busy", "true");
+    let cleanup = null;
     try {
-      const r = await fetch("/api/voice-preview", { method: "POST",
+      const opts = {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: T2A.state.voice }) });
-      if (!r.ok) throw Object.assign(new Error(T2A.friendly(await r.text(), r.status)), { safe: true });
-      const blob = await r.blob(); const url = URL.createObjectURL(blob); const audio = new Audio(url);
-      audio.onended = audio.onerror = () => URL.revokeObjectURL(url); await audio.play();
-    } catch (e) { T2A.alert(T2A.safeMsg(e, "Preview failed. Please try again.")); }
-    finally { btn.textContent = "▶ Preview"; T2A.refreshHealth(); }
+        body: JSON.stringify({ voice }),
+      };
+      if (controller) opts.signal = controller.signal;
+      const r = await fetch("/api/voice-preview", opts);
+      if (!isCurrent()) return;
+      if (!r.ok) {
+        const text = await r.text();
+        if (!isCurrent()) return;
+        throw Object.assign(new Error(T2A.friendly(text, r.status)), { safe: true });
+      }
+      const blob = await r.blob();
+      if (!isCurrent()) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      let revoked = false;
+      cleanup = () => {
+        if (this.previewAudio === audio) this.previewAudio = null;
+        if (this.previewUrl === url) this.previewUrl = null;
+        if (this.previewCleanup === cleanup) this.previewCleanup = null;
+        audio.onended = null;
+        audio.onerror = null;
+        if (!revoked) {
+          revoked = true;
+          URL.revokeObjectURL(url);
+        }
+      };
+      this.previewAudio = audio;
+      this.previewUrl = url;
+      this.previewCleanup = cleanup;
+      audio.onended = audio.onerror = cleanup;
+      await audio.play();
+      if (!isCurrent()) {
+        try { if (typeof audio.pause === "function") audio.pause(); } catch {}
+        cleanup();
+      }
+    } catch (e) {
+      if (cleanup) cleanup();
+      if (isCurrent()) T2A.alert(T2A.safeMsg(e, "Preview failed. Please try again."));
+    } finally {
+      if (this.previewController === controller) this.previewController = null;
+      if (ownsButton()) {
+        btn.textContent = "▶ Preview";
+        if (typeof btn.setAttribute === "function") btn.setAttribute("aria-busy", "false");
+        if (T2A.state.voice === voice) T2A.refreshHealth();
+      }
+    }
   },
 
   async generate() {
