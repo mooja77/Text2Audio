@@ -135,6 +135,9 @@ const T2A = {
 
   showTab(name, item = null) {
     this.navigationVersion++;
+    if (typeof Create !== "undefined" && typeof Create.stopPreview === "function") {
+      Create.stopPreview({ resetButton: name !== "create" });
+    }
     document.querySelectorAll(".tab").forEach(b => {
       const active = b.dataset.tab === name;
       b.classList.toggle("active", active); b.setAttribute("aria-selected", String(active));
