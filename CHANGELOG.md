@@ -34,6 +34,12 @@ All notable changes to Text2Audio are recorded here. The format follows
 - Integration tests for installer/runtime seams, with isolated server import and
   inherited-path regressions. Existing batch files are unchanged.
 
+## [1.5.3]
+
+- The voice preview plays the voice you picked last. A slow answer from an earlier pick no longer plays or resets the button.
+
+See the [1.5.3 release notes](docs/RELEASE-NOTES-1.5.3.md).
+
 ## [1.5.2]
 
 - Windows repair and uninstall remove bytecode caches for shipped Python files while preserving unrelated files.
